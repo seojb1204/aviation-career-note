@@ -1,6 +1,14 @@
 # 서버 연결과 운영 전 검증
 
-현재 상태: `seojb1204 · memoFlow` 연결과 `memoFlow` 조직의 Free 요금제 확인 완료. 커리어노트 전용 프로젝트 생성은 계정의 활성 무료 프로젝트 2개 한도 때문에 거부되었다. 기존 프로젝트 중지 대상 또는 유료 전환 결정 전까지 서버 연결을 보류한다. 아래 코드는 구현·로컬 DB 검증을 마쳤지만 실제 프로젝트에는 적용하지 않았다. 현재 배포 주소는 서버 설정이 없는 데모 모드다.
+현재 상태: 사용자 승인으로 `memoflow`를 일시중지(INACTIVE)한 뒤, `memoFlow` 조직의 Free 요금제에 `aviation-career-note`(`nqnlyuxvfaulgcsdkdup`, 서울)를 생성했다. DB 스키마와 관계 인덱스 마이그레이션 적용, RLS·권한 점검, 실제 비로그인 API 차단 8건 검증을 마쳤다. 테스트 계정 발급과 로그인 사용자별 검증은 아직 하지 않았다. 현재 배포 주소는 데모 모드를 유지한다.
+
+## 현재 재개 지점
+
+- 아래 연결 순서의 1~3단계는 완료. 4단계 Auth 테스트 계정 발급부터 재개한다.
+- 현재 연결 도구에는 Auth 관리자 계정 생성 기능이 없으며, 실행 환경에도 관리자 키가 없다. Supabase 대시보드의 Authentication에서 가상 테스트 계정을 만들거나, 승인된 서버 환경의 비밀 변수로 관리자 키를 제공받아 공식 `auth.admin.createUser`를 사용한다. 비밀 키·비밀번호는 채팅이나 Git에 넣지 않는다. `auth.users` 직접 INSERT로 대체하지 않는다.
+- 실제 인증 UUID 확인 후에만 학생 A/B, 교수자, 다른 학과 교수자의 소속을 등록하고 JWT/HTTP 검증을 진행한다. 현재 새 DB에 학과/소속/학생 데이터는 없다.
+- `.env.server-validation`은 공개 URL·publishable 키만 담은 Git 제외 파일이다. `npm run build -- --mode server-validation`으로 서버 빌드를 검증할 수 있다. 일반 `npm run build`는 서버 환경변수가 없는 경우 데모 빌드다.
+- `NODE_USE_ENV_PROXY=1 node --env-file=.env.server-validation scripts/check-server-access.mjs`로 실제 비로그인 접근 차단을 재검증한다. 로그인·다중 계정·동시성 검증을 대신하지 않는다.
 
 ## 준비된 구현
 
@@ -65,6 +73,6 @@
 
 ## CLI 환경 제약
 
-Supabase CLI 3.4.0은 이 환경의 읽기 전용 홈 디렉터리에 초기화하려다 실행되지 않았다. CLI 2.81.3은 공식 GitHub 바이너리 다운로드 연결 실패로 설치되지 않았다. 실패한 CLI 의존성은 제거했다. `db/schema.sql`은 검증된 SQL 설계 파일이며, 임의의 타임스탬프로 마이그레이션 파일을 만들어 적용한 상태가 아니다. 실제 연결 시 MCP apply_migration 또는 정상 작동하는 CLI로 정식 마이그레이션 이력을 남긴다.
+Supabase CLI 3.4.0은 이 환경의 읽기 전용 홈 디렉터리에 초기화하려다 실행되지 않았다. CLI 2.81.3은 공식 GitHub 바이너리 다운로드 연결 실패로 설치되지 않았다. 실패한 CLI 의존성은 제거했다. `db/schema.sql`은 검증된 SQL 설계 파일이며, 임의의 타임스탬프로 마이그레이션 파일을 만들어 적용한 상태가 아니다. 현재는 MCP apply_migration으로 정식 마이그레이션 2건을 적용했고 list_migrations에서 이력을 확인했다. db/schema.sql은 두 마이그레이션을 합친 새 프로젝트용 스키마이며 이미 적용한 DB에 다시 실행하지 않는다.
 
 참고: https://supabase.com/docs/guides/database/postgres/row-level-security · https://supabase.com/docs/guides/database/functions · https://supabase.com/changelog/supabase-cli-v3

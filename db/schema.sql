@@ -35,6 +35,9 @@ create table public.career_submissions (
 );
 create index career_submissions_owner on public.career_submissions(owner_id,submitted_at desc);
 create index career_submissions_department on public.career_submissions(department_id,submitted_at desc);
+create index career_memberships_department on public.career_memberships(department_id);
+create index career_criteria_author on public.career_criteria_versions(created_by);
+create index career_submissions_criteria on public.career_submissions(criteria_id);
 
 -- Membership is immutable to application users. No client-supplied metadata grants roles.
 alter table public.career_departments enable row level security;
