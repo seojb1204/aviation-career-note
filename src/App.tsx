@@ -41,6 +41,8 @@ import { loadState, persist, resetDemo } from "./storage";
 import { Timeline, Radar } from "./Charts";
 import { Modal, EntryForm, ProfileForm, CriteriaForm } from "./Forms";
 import { createWord, createExcel, download, exportSnapshots } from "./exports";
+import type { Backend, Workspace } from "./backend";
+import GrowthComparison from "./GrowthComparison";
 import "./style.css";
 const studentNav = [
   ["dashboard", "나의 대시보드", LayoutDashboard],
@@ -86,11 +88,21 @@ function initialEntry(): Entry {
     description: "",
   };
 }
-export default function App() {
-  const [loaded] = useState(loadState);
+export default function App({
+  remote,
+}: {
+  remote?: { backend: Backend; workspace: Workspace; onRefresh: () => void };
+} = {}) {
+  const [loaded] = useState(() =>
+    remote ? { state: remote.workspace.state, error: "" } : loadState(),
+  );
   const [state, setState] = useState<AppState>(loaded.state);
-  const [page, setPage] = useState("dashboard");
-  const [role, setRole] = useState<"student" | "teacher">("student");
+  const [page, setPage] = useState(
+    remote?.workspace.role === "teacher" ? "teacher" : "dashboard",
+  );
+  const [role, setRole] = useState<"student" | "teacher">(
+    remote?.workspace.role || "student",
+  );
   const [menu, setMenu] = useState(false);
   const [entry, setEntry] = useState<Entry | null>(null);
   const [detail, setDetail] = useState<Entry | null>(null);
@@ -103,6 +115,8 @@ export default function App() {
   const [exportOpen, setExportOpen] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
   const [consent, setConsent] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [exportError, setExportError] = useState("");
   const [semester, setSemester] = useState("2026-2");
   const [busy, setBusy] = useState(false);
   const [requestId, setRequestId] = useState("");
@@ -122,7 +136,9 @@ export default function App() {
   };
   const save = async (next: AppState) => {
     if (loaded.error) throw Error(loaded.error);
-    const saved = await persist(next, state.revision);
+    const saved = remote
+      ? await remote.backend.save(state, next, role)
+      : await persist(next, state.revision);
     setState(saved);
     setError("");
   };
@@ -138,6 +154,7 @@ export default function App() {
   const latest = state.submissions[0];
   const doExport = async (type: "word" | "excel") => {
     setExporting(true);
+    setExportError("");
     try {
       const blob =
         type === "word"
@@ -161,7 +178,7 @@ export default function App() {
       );
       notify("파일을 생성했습니다.");
     } catch {
-      setError("파일을 생성하지 못했습니다. 다시 시도해 주세요.");
+      setExportError("파일을 생성하지 못했습니다. 다시 시도해 주세요.");
     } finally {
       setExporting(false);
     }
@@ -376,7 +393,11 @@ export default function App() {
             <span className="avatar">{role === "student" ? "하" : "교"}</span>
             <span>
               <strong>
-                {role === "student" ? state.career.profile.name : "교수자 체험"}
+                {role === "student"
+                  ? state.career.profile.name || "내 계정"
+                  : remote
+                    ? "교수자"
+                    : "교수자 체험"}
               </strong>
               <small>
                 {role === "student"
@@ -410,27 +431,52 @@ export default function App() {
           </div>
           <div className="topbar-right">
             <span className="demo-tag">가상 데이터</span>
-            <label className="role-select">
-              <span className="sr-only">체험 역할</span>
-              <select
-                value={role}
-                onChange={(e) => {
-                  const r = e.target.value as "student" | "teacher";
-                  setRole(r);
-                  changePage(r === "student" ? "dashboard" : "teacher");
-                }}
-              >
-                <option value="student">학생 화면</option>
-                <option value="teacher">교수자 화면</option>
-              </select>
-            </label>
+            {!remote && (
+              <label className="role-select">
+                <span className="sr-only">체험 역할</span>
+                <select
+                  value={role}
+                  onChange={(e) => {
+                    const r = e.target.value as "student" | "teacher";
+                    setRole(r);
+                    changePage(r === "student" ? "dashboard" : "teacher");
+                  }}
+                >
+                  <option value="student">학생 화면</option>
+                  <option value="teacher">교수자 화면</option>
+                </select>
+              </label>
+            )}
+            {remote && (
+              <>
+                <span className="small">
+                  {role === "student" ? "학생" : "교수자"}
+                </span>
+                <button className="text-button" onClick={remote.onRefresh}>
+                  서버 새로고침
+                </button>
+                <button
+                  className="text-button"
+                  onClick={async () => {
+                    try {
+                      await remote.backend.signOut();
+                    } catch (e) {
+                      setError((e as Error).message);
+                    }
+                  }}
+                >
+                  로그아웃
+                </button>
+              </>
+            )}
           </div>
         </header>
         <div className="demo-banner">
           <Info size={15} />
           <span>
-            가상 데이터 체험 환경입니다. 이 브라우저에만 저장되며, 실제
-            개인정보를 입력하지 마세요. 서버 계정 연결 준비 중입니다.
+            {remote
+              ? "서버 저장을 사용하는 가상 데이터 검증 환경입니다. 실제 학생 개인정보는 입력하지 마세요."
+              : "가상 데이터 체험 환경입니다. 이 브라우저에만 저장되며, 실제 개인정보를 입력하지 마세요. 서버 계정 연결 준비 중입니다."}
           </span>
         </div>
         <main>
@@ -443,7 +489,9 @@ export default function App() {
               </p>
               <h1>
                 {page === "dashboard"
-                  ? `${state.career.profile.name} 님, 오늘도 한 걸음 더.`
+                  ? state.career.profile.name
+                    ? `${state.career.profile.name} 님, 오늘도 한 걸음 더.`
+                    : "나의 첫 커리어 기록을 시작해 보세요."
                   : titles[page]}
               </h1>
               <p>
@@ -715,6 +763,7 @@ export default function App() {
                       className="button primary"
                       onClick={() => {
                         setConsent(false);
+                        setSubmitError("");
                         setRequestId(crypto.randomUUID());
                         setSubmitOpen(true);
                       }}
@@ -928,6 +977,7 @@ export default function App() {
                     )}
                   </>,
                 )}
+                <GrowthComparison submissions={state.submissions} />
                 {panel(
                   "전체 역량 현황",
                   "학생별 최신 제출본에 포함된 수치와 당시 기준입니다.",
@@ -946,7 +996,9 @@ export default function App() {
                           .filter(
                             (s, i, all) =>
                               all.findIndex(
-                                (x) => x.studentId === s.studentId,
+                                (x) =>
+                                  (x.ownerId || x.studentId) ===
+                                  (s.ownerId || s.studentId),
                               ) === i,
                           )
                           .map((s) => (
@@ -1005,26 +1057,27 @@ export default function App() {
                 </ol>
                 <h3>교수자</h3>
                 <p>
-                  상단 체험 역할에서 교수자 화면으로 전환하세요. 제출된 이력과
-                  과거 평가 기준을 열람하고, 평가 항목·목표·확보한 합격자 평균을
-                  설정할 수 있습니다.
+                  {remote
+                    ? "교수자 계정으로 로그인하면 소속 학과의 제출된 이력과 당시 평가 기준을 열람하고, 평가 항목·목표·확보한 합격자 평균을 설정할 수 있습니다."
+                    : "상단 체험 역할에서 교수자 화면으로 전환하세요. 제출된 이력과 과거 평가 기준을 열람하고, 평가 항목·목표·확보한 합격자 평균을 설정할 수 있습니다."}
                 </p>
                 <h3>현재 저장 범위</h3>
                 <p>
-                  데이터는 이 기기의 브라우저 저장소에만 보관됩니다. 서버
-                  로그인·다른 기기 동기화·실제 사용자 간 권한 분리는 아직
-                  연결되지 않았습니다. 브라우저 데이터를 지우면 체험 기록도
-                  삭제됩니다.
+                  {remote
+                    ? "저장 버튼으로 확인된 기록은 서버에 보관됩니다. 다른 기기에서 같은 계정으로 로그인하면 다시 불러올 수 있습니다. 제출본은 제출 당시 이력과 기준을 보관합니다."
+                    : "데이터는 이 기기의 브라우저 저장소에만 보관됩니다. 서버 로그인·다른 기기 동기화·실제 사용자 간 권한 분리는 아직 연결되지 않았습니다. 브라우저 데이터를 지우면 체험 기록도 삭제됩니다."}
                 </p>
                 <h3>파일 출력</h3>
                 <p>
                   내보내기에서 PDF 인쇄용 문서, 편집 가능한 Word, Excel을 만들
                   수 있습니다. 교수자 Excel은 제출본만 포함합니다.
                 </p>
-                <button className="button" onClick={() => setResetOpen(true)}>
-                  <RotateCcw size={16} />
-                  가상 데이터 초기화
-                </button>
+                {!remote && (
+                  <button className="button" onClick={() => setResetOpen(true)}>
+                    <RotateCcw size={16} />
+                    가상 데이터 초기화
+                  </button>
+                )}
               </div>,
             )}
           <footer className="page-footer">
@@ -1111,6 +1164,11 @@ export default function App() {
       {submitOpen && (
         <Modal title="현재 이력 제출" onClose={() => setSubmitOpen(false)}>
           <div className="submit-dialog">
+            {submitError && (
+              <p className="error" role="alert">
+                {submitError}
+              </p>
+            )}
             <p>
               기본 인적사항을 포함한{" "}
               <strong>전체 {state.career.entries.length}개 이력</strong>을
@@ -1149,11 +1207,20 @@ export default function App() {
               onClick={async () => {
                 setBusy(true);
                 try {
-                  await save(submit(state, semester, consent, requestId));
+                  if (remote)
+                    setState(
+                      await remote.backend.submit(
+                        state,
+                        semester,
+                        consent,
+                        requestId,
+                      ),
+                    );
+                  else await save(submit(state, semester, consent, requestId));
                   setSubmitOpen(false);
                   notify("새 제출본을 보관했습니다.");
                 } catch (err) {
-                  setError((err as Error).message);
+                  setSubmitError((err as Error).message);
                 } finally {
                   setBusy(false);
                 }
@@ -1170,6 +1237,11 @@ export default function App() {
           onClose={() => setExportOpen(false)}
         >
           <div className="export-options">
+            {exportError && (
+              <p className="error" role="alert">
+                {exportError}
+              </p>
+            )}
             <p>
               {view
                 ? "선택한 제출본과 당시 평가 기준"

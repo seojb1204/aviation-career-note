@@ -1,6 +1,11 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+const AccountGate = lazy(() => import("./AccountGate"));
+const hasServerConfig = Boolean(
+  import.meta.env.VITE_SUPABASE_URL ||
+    import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+);
 class Boundary extends React.Component<
   { children: React.ReactNode },
   { failed: boolean }
@@ -27,7 +32,15 @@ class Boundary extends React.Component<
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <Boundary>
-      <App />
+      <Suspense
+        fallback={
+          <main>
+            <p>연결 준비 중…</p>
+          </main>
+        }
+      >
+        {hasServerConfig ? <AccountGate /> : <App />}
+      </Suspense>
     </Boundary>
   </React.StrictMode>,
 );

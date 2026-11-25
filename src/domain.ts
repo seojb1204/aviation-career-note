@@ -76,6 +76,7 @@ export interface Criteria {
   metrics: Metric[];
 }
 export interface Submission {
+  ownerId?: string;
   id: string;
   requestId: string;
   studentId: string;

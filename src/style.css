@@ -1843,3 +1843,62 @@ textarea {
     font-size: 14px;
   }
 }
+.account-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #edf3fa;
+}
+.account-card {
+  width: 100%;
+  max-width: 500px;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 12px;
+  padding: 38px;
+}
+.account-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--navy);
+  font-size: 23px;
+  margin-bottom: 35px;
+}
+.account-card h1 {
+  font-size: 25px;
+  line-height: 1.6;
+}
+.account-card > p {
+  color: var(--muted);
+  font-size: 15px;
+}
+.account-card label {
+  margin: 22px 0;
+}
+.account-card .notice {
+  font-size: 13px;
+}
+@media (max-width: 680px) {
+  .account-card {
+    padding: 25px;
+  }
+  .topbar:has(.topbar-right > .text-button) {
+    height: auto;
+    min-height: 78px;
+    align-items: flex-start;
+    padding-top: 15px;
+    padding-bottom: 10px;
+  }
+  .topbar:has(.topbar-right > .text-button) .topbar-right {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    max-width: 210px;
+    gap: 3px;
+  }
+  .topbar:has(.topbar-right > .text-button) .text-button {
+    font-size: 12px;
+    min-height: 36px;
+  }
+}
