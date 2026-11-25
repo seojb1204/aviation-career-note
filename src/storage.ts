@@ -35,7 +35,7 @@ export async function persist(next: AppState, expectedRevision: number) {
     );
     return { ...next, revision: expectedRevision + 1 };
   };
-  if (navigator.locks) return navigator.locks.request(KEY, write);
+  if (navigator.locks) return navigator.locks.request(KEY, async () => write());
   return write();
 }
 export function resetDemo() {
