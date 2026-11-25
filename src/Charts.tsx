@@ -116,7 +116,7 @@ export function Timeline({
                     key={e.id}
                     tabIndex={0}
                     role="button"
-                    aria-label={`${categories[e.category].label}: ${e.title}, ${e.start}${point ? "" : `부터 ${e.ongoing ? "현재" : e.end}까지`}`}
+                    aria-label={`${categories[e.category].label}: ${e.title}, ${e.start}${point ? "" : `부터 ${e.ongoing ? career.asOf || "현재" : e.end}까지`}`}
                     onClick={() => onSelect?.(e)}
                     onKeyDown={(event) => {
                       if (event.key === "Enter" || event.key === " ") {
@@ -128,7 +128,9 @@ export function Timeline({
                   >
                     <title>
                       {e.title} · {e.start}{" "}
-                      {point ? "" : `~ ${e.ongoing ? "현재" : e.end}`}
+                      {point
+                        ? ""
+                        : `~ ${e.ongoing ? career.asOf || "현재" : e.end}`}
                     </title>
                     {point ? (
                       <circle
@@ -176,7 +178,7 @@ export function Timeline({
             fill="#346bbe"
             fontSize="12"
           >
-            현재
+            {career.asOf ? "제출 시점" : "현재"}
           </text>
         </svg>
       </div>

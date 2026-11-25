@@ -59,8 +59,11 @@ export async function createWord(career: Career, criteria: Criteria) {
               ...criteria.metrics.map((m) => [
                 m.name,
                 `${format(actual(career, m))} ${m.unit}`,
-                format(m.target),
-                format(achievement(actual(career, m), m.target).percent) + "%",
+                m.target === null ? "기준 미등록" : format(m.target),
+                achievement(actual(career, m), m.target).percent === null
+                  ? achievement(actual(career, m), m.target).status
+                  : format(achievement(actual(career, m), m.target).percent) +
+                    "%",
               ]),
             ]),
             ...Object.entries(categories).flatMap(([category, { label }]) => [
@@ -70,7 +73,7 @@ export async function createWord(career: Career, criteria: Criteria) {
                 .flatMap((e) => [
                   paragraph(`${e.title} | ${e.organization}`),
                   paragraph(
-                    `${e.start}${categories[e.category].point ? "" : ` ~ ${e.ongoing ? "현재" : e.end}`} ${e.value === null ? "" : `· 수치 ${e.value}${e.scale ? ` / ${e.scale}` : ""}`} ${e.subtype}`,
+                    `${e.start}${categories[e.category].point ? "" : ` ~ ${e.ongoing ? career.asOf || "현재" : e.end}`} ${e.value === null ? "" : `· 수치 ${e.value}${e.scale ? ` / ${e.scale}` : ""}`} ${e.subtype}`,
                   ),
                   paragraph(e.description),
                 ]),

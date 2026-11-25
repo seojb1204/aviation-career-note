@@ -1797,3 +1797,49 @@ textarea {
     break-after: avoid;
   }
 }
+/* Keep task-critical labels and dates legible on every screen size. */
+@media screen {
+  .stat-title,
+  .legend-item,
+  .sidebar nav button,
+  .panel-head p,
+  .record-date,
+  .record small,
+  .submission-row p,
+  .snapshot-banner p {
+    font-size: 14px;
+  }
+  .stat-value > span,
+  .stat-foot,
+  .goal p,
+  .notice,
+  .metric-table small,
+  .students small {
+    font-size: 12px;
+  }
+  .metric-table tbody th,
+  .metric-table table,
+  .metric-table thead {
+    font-size: 14px;
+  }
+  .page-heading > div > p:last-child {
+    font-size: 16px;
+  }
+  .role-select select,
+  .segmented,
+  .demo-banner {
+    font-size: 14px;
+  }
+  .flight-card p,
+  .submit-intro p,
+  .prose {
+    font-size: 16px;
+  }
+  .record strong,
+  .export-option strong {
+    font-size: 16px;
+  }
+  .small {
+    font-size: 14px;
+  }
+}
