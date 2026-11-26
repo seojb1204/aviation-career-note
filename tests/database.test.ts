@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { seed } from "../src/seed";
+import { parseClipboard, reviewBulk } from "../src/bulk";
 const db = new PGlite();
 const dept = "10000000-0000-4000-8000-000000000001",
   otherDept = "10000000-0000-4000-8000-000000000002";
@@ -77,6 +78,64 @@ before(async () => {
   );
 });
 after(() => db.close());
+test("DB: 일괄 저장은 한 번에 반영하고 잘못된 행·동일 버전 재요청은 전체 거부", async () => {
+  const before = (
+    await asUser(studentB, (tx) =>
+      tx.query("select career,revision from public.career_drafts"),
+    )
+  ).rows[0];
+  const extra = reviewBulk(
+    parseClipboard(
+      "자격증\t일괄 인증\t가상 기관\t2026-01-01\n봉사활동\t일괄 봉사\t가상 기관\t2026-01-02\t2026-01-02\t4",
+    ),
+    before.career.entries,
+  ).entries;
+  const career = {
+    ...before.career,
+    entries: [...before.career.entries, ...extra],
+  };
+  const invalid = structuredClone(career);
+  invalid.entries.at(-1)!.end = "2020-01-01";
+  await assert.rejects(
+    () =>
+      asUser(studentB, (tx) =>
+        tx.query("select public.career_save_draft($1,$2)", [
+          JSON.stringify(invalid),
+          before.revision,
+        ]),
+      ),
+    /invalid_career/,
+  );
+  const unchanged = (
+    await asUser(studentB, (tx) =>
+      tx.query("select career,revision from public.career_drafts"),
+    )
+  ).rows[0];
+  assert.deepEqual(unchanged, before);
+  await asUser(studentB, (tx) =>
+    tx.query("select public.career_save_draft($1,$2)", [
+      JSON.stringify(career),
+      before.revision,
+    ]),
+  );
+  await assert.rejects(
+    () =>
+      asUser(studentB, (tx) =>
+        tx.query("select public.career_save_draft($1,$2)", [
+          JSON.stringify(career),
+          before.revision,
+        ]),
+      ),
+    /revision_conflict/,
+  );
+  const after = (
+    await asUser(studentB, (tx) =>
+      tx.query("select career,revision from public.career_drafts"),
+    )
+  ).rows[0];
+  assert.equal(after.career.entries.length, before.career.entries.length + 2);
+  assert.equal(after.revision, before.revision + 1);
+});
 test("DB: 학생 A는 본인 작성본만 조회, 학생 B 작성본은 0건", async () => {
   const own = await asUser(studentA, (tx) =>
     tx.query("select owner_id from public.career_drafts"),

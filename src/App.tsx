@@ -43,6 +43,8 @@ import { Modal, EntryForm, ProfileForm, CriteriaForm } from "./Forms";
 import { createWord, createExcel, download, exportSnapshots } from "./exports";
 import type { Backend, Workspace } from "./backend";
 import GrowthComparison from "./GrowthComparison";
+import BulkEntry from "./BulkEntry";
+import { appendBulk } from "./bulk";
 import "./style.css";
 const studentNav = [
   ["dashboard", "나의 대시보드", LayoutDashboard],
@@ -105,6 +107,7 @@ export default function App({
   );
   const [menu, setMenu] = useState(false);
   const [entry, setEntry] = useState<Entry | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [detail, setDetail] = useState<Entry | null>(null);
   const [error, setError] = useState(loaded.error);
   const [toast, setToast] = useState("");
@@ -509,6 +512,9 @@ export default function App({
                 <button className="button" onClick={() => setExportOpen(true)}>
                   <Download size={17} />
                   내보내기
+                </button>
+                <button className="button" onClick={() => setBulkOpen(true)}>
+                  <Plus size={18} />한 번에 추가
                 </button>
                 <button
                   className="button primary"
@@ -1104,7 +1110,7 @@ export default function App({
               커리어노트{" "}
               <span className="muted">· 항공서비스학과 커리어 관리</span>
             </span>
-            <span>오늘의 기록, 내일의 가능성</span>
+            <span>오늘의 기록, 내일의 가능성 · v0.4.0</span>
           </footer>
         </main>
       </div>
@@ -1140,6 +1146,20 @@ export default function App({
                 }
               : undefined
           }
+        />
+      )}
+      {role === "student" && (
+        <BulkEntry
+          open={bulkOpen}
+          existing={state.career.entries}
+          onClose={() => setBulkOpen(false)}
+          onSave={async (rows) => {
+            const next = appendBulk(state, rows);
+            await save(next);
+            notify(
+              `${next.career.entries.length - state.career.entries.length}건의 커리어 기록을 저장했습니다.`,
+            );
+          }}
         />
       )}
       {detail && (
