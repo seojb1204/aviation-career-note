@@ -23,7 +23,7 @@ async function asUser(
     await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [
       id || "",
     ]);
-    return tx.query(sql, params);
+    return tx.query<Record<string, any>>(sql, params);
   });
 }
 const change = (
