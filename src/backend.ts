@@ -6,7 +6,14 @@ import {
   type Criteria,
   type Submission,
 } from "./domain";
-export type Role = "student" | "teacher";
+export type Role = "student" | "teacher" | "admin";
+export interface Member {
+  user_id: string;
+  email: string;
+  role: Role;
+  active: boolean;
+  version: number;
+}
 export class MembershipRequiredError extends Error {
   constructor(public readonly inactive: boolean) {
     super(
@@ -24,6 +31,12 @@ export interface Workspace {
   state: AppState;
 }
 export interface Backend {
+  listMembers: (after?: string) => Promise<Member[]>;
+  updateMember: (
+    member: Member,
+    role: "student" | "teacher",
+    active: boolean,
+  ) => Promise<void>;
   load: () => Promise<Workspace>;
   save: (current: AppState, next: AppState, role: Role) => Promise<AppState>;
   submit: (
@@ -53,6 +66,10 @@ export const emptyCriteria = (): Criteria => ({
 });
 export function readableError(error: unknown): Error {
   const raw = error as { message?: string; code?: string };
+  if (/membership_conflict/.test(raw.message || ""))
+    return Error(
+      "다른 화면에서 계정이 변경됐습니다. 목록을 새로고침하고 다시 확인해 주세요.",
+    );
   if (
     raw.code === "40001" ||
     /revision_conflict|criteria_conflict/.test(raw.message || "")
@@ -115,7 +132,7 @@ export function createBackend(client: SupabaseClient): Backend {
         Boolean(membership && !membership.active),
       );
     const role = membership.role as Role;
-    if (role !== "student" && role !== "teacher")
+    if (role !== "student" && role !== "teacher" && role !== "admin")
       throw Error("등록되지 않은 역할입니다.");
     const [draft, criteria] = await Promise.all([
       role === "student"
@@ -183,9 +200,25 @@ export function createBackend(client: SupabaseClient): Backend {
     };
   };
   return {
+    listMembers: async (after) => {
+      const { data, error } = await client.rpc("career_list_members", {
+        p_after: after || null,
+      });
+      if (error) throw readableError(error);
+      return data || [];
+    },
+    updateMember: async (member, role, active) => {
+      const { error } = await client.rpc("career_update_member", {
+        p_user_id: member.user_id,
+        p_role: role,
+        p_active: active,
+        p_expected_version: member.version,
+      });
+      if (error) throw readableError(error);
+    },
     load,
     save: async (current, next, role) => {
-      if (role === "teacher") {
+      if (role === "teacher" || role === "admin") {
         const { error } = await client.rpc("career_publish_criteria", {
           p_metrics: next.criteria.metrics,
           p_expected_id: current.criteria.version || null,

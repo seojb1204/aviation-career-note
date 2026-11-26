@@ -44,6 +44,16 @@ for (const table of [
 }
 for (const [name, body] of [
   ["career_enroll_google_student", {}],
+  ["career_list_members", { p_after: null }],
+  [
+    "career_update_member",
+    {
+      p_user_id: null,
+      p_role: "student",
+      p_active: false,
+      p_expected_version: 0,
+    },
+  ],
   ["career_save_draft", { p_career: {}, p_expected_revision: 0 }],
   ["career_publish_criteria", { p_metrics: [], p_expected_id: null }],
   [

@@ -93,6 +93,40 @@ test("서버 연결: 교수자 로딩은 학생 작성본을 요청하지 않음
   assert.equal(w.state.career.entries.length, 0);
   assert.ok(!f.calls.some((c) => c.table === "career_drafts"));
 });
+test("서버 연결: 관리자는 초안을 요청하지 않고 교수자 기준 저장 경로 사용", async () => {
+  const f = fake("admin");
+  assert.equal((await f.backend.load()).role, "admin");
+  assert.ok(!f.calls.some((c) => c.table === "career_drafts"));
+  await f.backend.save(f.s, f.s, "admin");
+  assert.equal(f.rpcCalls[0].name, "career_publish_criteria");
+});
+test("서버 연결: 계정 목록 커서와 변경 예상 버전 전달, 서버 거부 전파", async () => {
+  const f = fake("admin");
+  await f.backend.listMembers("cursor");
+  assert.deepEqual(f.rpcCalls[0], {
+    name: "career_list_members",
+    payload: { p_after: "cursor" },
+  });
+  await f.backend.updateMember(
+    {
+      user_id: "target",
+      email: "virtual@example.test",
+      role: "student",
+      active: true,
+      version: 3,
+    },
+    "teacher",
+    false,
+  );
+  assert.deepEqual(f.rpcCalls[1].payload, {
+    p_user_id: "target",
+    p_role: "teacher",
+    p_active: false,
+    p_expected_version: 3,
+  });
+  f.setFailure();
+  await assert.rejects(() => f.backend.listMembers(), /서버 요청/);
+});
 test("서버 연결: 학생 저장은 본인 작성본과 예상 버전만 전송", async () => {
   const f = fake();
   const next = structuredClone(f.s);

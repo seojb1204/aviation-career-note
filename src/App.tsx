@@ -41,9 +41,10 @@ import { loadState, persist, resetDemo } from "./storage";
 import { Timeline, Radar } from "./Charts";
 import { Modal, EntryForm, ProfileForm, CriteriaForm } from "./Forms";
 import { createWord, createExcel, download, exportSnapshots } from "./exports";
-import type { Backend, Workspace } from "./backend";
+import type { Backend, Workspace, Role } from "./backend";
 import GrowthComparison from "./GrowthComparison";
 import BulkEntry from "./BulkEntry";
+import AdminMembers from "./AdminMembers";
 import { appendBulk } from "./bulk";
 import "./style.css";
 const studentNav = [
@@ -66,6 +67,7 @@ const titles: Record<string, string> = {
   teacher: "학생 현황",
   criteria: "평가 기준 관리",
   guide: "이용 안내",
+  accounts: "계정 관리",
 };
 const icons = [
   GraduationCap,
@@ -100,11 +102,13 @@ export default function App({
   );
   const [state, setState] = useState<AppState>(loaded.state);
   const [page, setPage] = useState(
-    remote?.workspace.role === "teacher" ? "teacher" : "dashboard",
+    remote?.workspace.role === "admin"
+      ? "accounts"
+      : remote?.workspace.role === "teacher"
+        ? "teacher"
+        : "dashboard",
   );
-  const [role, setRole] = useState<"student" | "teacher">(
-    remote?.workspace.role || "student",
-  );
+  const [role, setRole] = useState<Role>(remote?.workspace.role || "student");
   const [menu, setMenu] = useState(false);
   const [entry, setEntry] = useState<Entry | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -361,22 +365,29 @@ export default function App({
           </span>
         </a>
         <div className="workspace-label">
-          {role === "student" ? "학생 워크스페이스" : "교수자 워크스페이스"}
+          {role === "admin"
+            ? "관리자 워크스페이스"
+            : role === "student"
+              ? "학생 워크스페이스"
+              : "교수자 워크스페이스"}
         </div>
         <nav>
-          {(role === "student" ? studentNav : teacherNav).map(
-            ([id, label, Icon]) => (
-              <button
-                key={id}
-                className={page === id ? "active" : ""}
-                onClick={() => changePage(id)}
-              >
-                <Icon size={20} />
-                {label}
-                {page === id && <span className="nav-indicator" />}
-              </button>
-            ),
-          )}
+          {(role === "admin"
+            ? [...teacherNav, ["accounts", "계정 관리", Users] as const]
+            : role === "student"
+              ? studentNav
+              : teacherNav
+          ).map(([id, label, Icon]) => (
+            <button
+              key={id}
+              className={page === id ? "active" : ""}
+              onClick={() => changePage(id)}
+            >
+              <Icon size={20} />
+              {label}
+              {page === id && <span className="nav-indicator" />}
+            </button>
+          ))}
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-note">
@@ -399,7 +410,9 @@ export default function App({
                 {role === "student"
                   ? state.career.profile.name || "내 계정"
                   : remote
-                    ? "교수자"
+                    ? role === "admin"
+                      ? "관리자"
+                      : "교수자"
                     : "교수자 체험"}
               </strong>
               <small>
@@ -453,7 +466,11 @@ export default function App({
             {remote && (
               <>
                 <span className="small">
-                  {role === "student" ? "학생" : "교수자"}
+                  {role === "admin"
+                    ? "관리자"
+                    : role === "student"
+                      ? "학생"
+                      : "교수자"}
                 </span>
                 <button className="text-button" onClick={remote.onRefresh}>
                   서버 새로고침
@@ -530,6 +547,9 @@ export default function App({
             <div className="error" role="alert">
               {error}
             </div>
+          )}
+          {page === "accounts" && role === "admin" && remote && (
+            <AdminMembers backend={remote.backend} />
           )}
           {page === "dashboard" && (
             <>
@@ -1110,7 +1130,7 @@ export default function App({
               커리어노트{" "}
               <span className="muted">· 항공서비스학과 커리어 관리</span>
             </span>
-            <span>오늘의 기록, 내일의 가능성 · v0.4.0</span>
+            <span>오늘의 기록, 내일의 가능성 · v0.5.0</span>
           </footer>
         </main>
       </div>
