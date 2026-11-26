@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { createBackend, type Role } from "../src/backend";
 import { seed } from "../src/seed";
 import type { SupabaseClient } from "@supabase/supabase-js";
-function fake(role: Role = "student") {
+function fake(role: Role = "student", newUser = false) {
+  let registered = !newUser;
   const calls: { table: string; cursor?: string }[] = [];
   const rpcCalls: { name: string; payload: any }[] = [];
   const pages: any[][] = [];
@@ -32,12 +33,14 @@ function fake(role: Role = "student") {
         maybeSingle: async () => ({
           data:
             table === "career_memberships"
-              ? {
-                  user_id: "server-identity",
-                  department_id: "dept",
-                  role,
-                  active: true,
-                }
+              ? registered
+                ? {
+                    user_id: "server-identity",
+                    department_id: "dept",
+                    role,
+                    active: true,
+                  }
+                : null
               : table === "career_drafts"
                 ? { career: s.career, revision: 1 }
                 : { criteria: s.criteria },
@@ -53,6 +56,7 @@ function fake(role: Role = "student") {
     },
     rpc: async (name: string, payload: any) => {
       rpcCalls.push({ name, payload });
+      if (name === "career_enroll_google_student" && !fail) registered = true;
       return fail
         ? { data: null, error: { message: "network failure" } }
         : { data: { revision: 2 }, error: null };
@@ -69,6 +73,19 @@ function fake(role: Role = "student") {
     s,
   };
 }
+test("서버 연결: 신규 계정만 서버에 학생 등록을 요청하고 이후 본인 소속을 다시 조회", async () => {
+  const f = fake("student", true);
+  assert.equal((await f.backend.load()).role, "student");
+  assert.deepEqual(f.rpcCalls, [
+    { name: "career_enroll_google_student", payload: undefined },
+  ]);
+  assert.equal(
+    f.calls.filter((c) => c.table === "career_memberships").length,
+    2,
+  );
+  await f.backend.load();
+  assert.equal(f.rpcCalls.length, 1);
+});
 test("서버 연결: 교수자 로딩은 학생 작성본을 요청하지 않음", async () => {
   const f = fake("teacher");
   const w = await f.backend.load();

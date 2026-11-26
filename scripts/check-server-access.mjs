@@ -43,6 +43,7 @@ for (const table of [
   await expectDenied(`${table}?select=*&limit=1`);
 }
 for (const [name, body] of [
+  ["career_enroll_google_student", {}],
   ["career_save_draft", { p_career: {}, p_expected_revision: 0 }],
   ["career_publish_criteria", { p_metrics: [], p_expected_id: null }],
   [

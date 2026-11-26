@@ -7,6 +7,16 @@ import {
   type Submission,
 } from "./domain";
 export type Role = "student" | "teacher";
+export class MembershipRequiredError extends Error {
+  constructor(public readonly inactive: boolean) {
+    super(
+      inactive
+        ? "계정 사용이 중지되어 있습니다. 담당자에게 문의해 주세요."
+        : "학과 소속과 학생·교수자 역할 등록을 기다리고 있습니다. 담당자에게 로그인한 이메일을 알려주세요.",
+    );
+    this.name = "MembershipRequiredError";
+  }
+}
 export interface Workspace {
   role: Role;
   userId: string;
@@ -79,15 +89,30 @@ export function createBackend(client: SupabaseClient): Backend {
     const { data: identity, error: authError } = await client.auth.getUser();
     if (authError || !identity.user)
       throw Error("로그인이 만료되었습니다. 다시 로그인해 주세요.");
-    const { data: membership, error: memberError } = await client
-      .from("career_memberships")
-      .select("user_id,department_id,role,active")
-      .eq("user_id", identity.user.id)
-      .maybeSingle();
+    const readMembership = () =>
+      client
+        .from("career_memberships")
+        .select("user_id,department_id,role,active")
+        .eq("user_id", identity.user.id)
+        .maybeSingle();
+    let { data: membership, error: memberError } = await readMembership();
     if (memberError) throw readableError(memberError);
+    if (!membership) {
+      const { error } = await client.rpc("career_enroll_google_student");
+      if (error) {
+        if (/verified_google_account_required/.test(error.message || ""))
+          throw new MembershipRequiredError(false);
+        if (/enrollment_not_configured/.test(error.message || ""))
+          throw Error("학생 가입 준비 중입니다. 잠시 후 다시 시도해 주세요.");
+        throw readableError(error);
+      }
+      const enrolled = await readMembership();
+      if (enrolled.error) throw readableError(enrolled.error);
+      membership = enrolled.data;
+    }
     if (!membership?.active)
-      throw Error(
-        "학과 소속과 역할이 아직 등록되지 않았거나 계정이 비활성화되었습니다. 테스트 계정 발급 담당자에게 문의해 주세요.",
+      throw new MembershipRequiredError(
+        Boolean(membership && !membership.active),
       );
     const role = membership.role as Role;
     if (role !== "student" && role !== "teacher")
@@ -207,6 +232,7 @@ export const client = serverConfigured
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
+        flowType: "pkce",
       },
     })
   : null;
