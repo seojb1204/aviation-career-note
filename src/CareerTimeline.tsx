@@ -45,8 +45,8 @@ export function Timeline({
     [career.entries, filter, period, asOf],
   );
   const layout = useMemo(
-    () => careerFlow(entries, asOf, width),
-    [entries, asOf, width],
+    () => careerFlow(entries, asOf, width, !print),
+    [entries, asOf, width, print],
   );
   const selected = layout.items.find((i) => i.entry.id === selectedId)?.entry;
   const latest = useRef({ view, layout });
@@ -223,9 +223,9 @@ export function Timeline({
         layout.maxScale,
       ),
     );
-  const ticks = [];
-  const leftTime = layout.min + view.offset * (layout.max - layout.min),
-    rightTime = leftTime + (layout.max - layout.min) / view.scale;
+  const ticks: {x: number; label: string; key: string}[] = [];
+  const leftTime = layout.timeAt(view.offset),
+    rightTime = layout.timeAt(view.offset + 1 / view.scale);
   const firstYear = new Date(leftTime).getUTCFullYear(),
     lastYear = new Date(rightTime).getUTCFullYear();
   const stride = Math.max(
@@ -237,11 +237,11 @@ export function Timeline({
   );
   for (let y = firstYear; y <= lastYear; y++) {
     const t = dateTime(`${y}-01-01`),
-      px = x((t - layout.min) / (layout.max - layout.min));
+      px = x(layout.normalizeTime(t));
     if (px >= FLOW_MARGIN && px <= width - FLOW_MARGIN)
       ticks.push({
         x: px,
-        label: ticks.length % stride === 0 ? String(y) : "",
+        label: ticks.length % stride === 0 && !ticks.some(tick => tick.label && Math.abs(tick.x - px) < 55) ? String(y) : "",
         key: String(y),
       });
   }
@@ -251,7 +251,7 @@ export function Timeline({
     d.setUTCMonth(d.getUTCMonth() + 1);
     let last = -100;
     while (d.getTime() < rightTime) {
-      const px = x((d.getTime() - layout.min) / (layout.max - layout.min));
+      const px = x(layout.normalizeTime(d.getTime()));
       if (
         d.getUTCMonth() !== 0 &&
         px - last > 64 &&
@@ -335,6 +335,7 @@ export function Timeline({
           </span>
         ))}
       </div>
+      {layout.compressionBoundary !== null && <small className="duration-compression">고등학교 구간 축소 표시</small>}
       {!layout.items.length ? (
         <p className="empty">표시할 기록이 없습니다.</p>
       ) : (
@@ -408,6 +409,9 @@ export function Timeline({
                   </text>
                 </g>
               ))}
+              {layout.compressionBoundary !== null && x(layout.compressionBoundary) >= FLOW_MARGIN && x(layout.compressionBoundary) <= width - FLOW_MARGIN && (
+                <text x={x(layout.compressionBoundary)} y={layout.baseline + 13} textAnchor="middle" fill="#8a611d" fontSize={15}>//</text>
+              )}
               <line
                 x1={FLOW_MARGIN}
                 x2={width - FLOW_MARGIN}

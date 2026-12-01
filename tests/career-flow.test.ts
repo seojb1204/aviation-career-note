@@ -11,6 +11,25 @@ import {
 } from "../src/careerFlow";
 import { seed } from "../src/seed";
 const base = seed().career.entries[0];
+test("웹 고등학교 구간은 18%로 축소하고 최근 기록·날짜 역변환을 보존", () => {
+  const entries = seed().career.entries;
+  const original = JSON.stringify(entries);
+  for (const width of [390, 1440]) {
+    const normal = careerFlow(entries, "2026-12-01", width);
+    const compact = careerFlow(entries, "2026-12-01", width, true);
+    assert.ok(Math.abs(compact.compressionBoundary! - .18) < 1e-12);
+    const school = compact.items.find(i => i.entry.subtype === "고등학교")!;
+    const old = normal.items.find(i => i.entry.id === school.entry.id)!;
+    assert.ok(school.to - school.from < old.to - old.from);
+    for (const item of compact.items) {
+      assert.ok(Math.abs(compact.timeAt(item.from) - dateTime(item.entry.start)) < 1);
+      assert.ok(Math.abs(compact.timeAt(item.to) - dateTime(endDate(item.entry, "2026-12-01"))) < 1);
+    }
+  }
+  assert.equal(JSON.stringify(entries), original);
+  const onlySchool = entries.filter(e => e.subtype === "고등학교");
+  assert.equal(careerFlow(onlySchool, "2026-12-01", 390, true).compressionBoundary, null);
+});
 const record = (
   id: string,
   start: string,

@@ -48,7 +48,7 @@ export function zoomView(
   const anchor = view.offset + anchorPx / (plotWidth * view.scale);
   return boundView(scale, anchor - nextPx / (plotWidth * scale), maxScale);
 }
-export function careerFlow(entries: Entry[], asOf: string, width = 800) {
+export function careerFlow(entries: Entry[], asOf: string, width = 800, compactSchool = false) {
   width = Math.max(120, width);
   const plotWidth = width - FLOW_MARGIN * 2;
   const valid = entries.filter(
@@ -70,7 +70,23 @@ export function careerFlow(entries: Entry[], asOf: string, width = 800) {
     pad = Math.max(DAY * 15, span * 0.025);
   const min = start - pad,
     max = finish + pad;
-  const normalized = (date: string) => (dateTime(date) - min) / (max - min);
+  const schools = valid.filter(e => e.category === "education" && e.subtype === "고등학교");
+  const later = valid.filter(e => !schools.includes(e));
+  const boundary = later.length ? Math.min(...later.map(e => dateTime(e.start))) : min;
+  const compress = compactSchool && schools.length > 0 && later.length > 0 &&
+    schools.every(e => dateTime(endDate(e, asOf)) <= boundary) &&
+    (boundary - min) / (max - min) > 0.18;
+  const early = boundary - min, recent = max - boundary;
+  const factor = compress ? (0.18 * recent) / (0.82 * early) : 1;
+  const mappedSpan = compress ? early * factor + recent : max - min;
+  const normalizeTime = (time: number) => compress
+    ? (time <= boundary ? (time - min) * factor : early * factor + time - boundary) / mappedSpan
+    : (time - min) / mappedSpan;
+  const timeAt = (position: number) => {
+    const value = position * mappedSpan;
+    return compress ? (value <= early * factor ? min + value / factor : boundary + value - early * factor) : min + value;
+  };
+  const normalized = (date: string) => normalizeTime(dateTime(date));
   const pos = (date: string) => FLOW_MARGIN + normalized(date) * plotWidth;
   let rowOffset = 0;
   const items: {
@@ -127,6 +143,9 @@ export function careerFlow(entries: Entry[], asOf: string, width = 800) {
     min,
     max,
     pos,
+    normalizeTime,
+    timeAt,
+    compressionBoundary: compress ? normalizeTime(boundary) : null,
     maxScale,
     invalidCount: entries.length - valid.length,
   };
