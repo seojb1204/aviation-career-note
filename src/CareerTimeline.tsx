@@ -17,14 +17,16 @@ import {
 export function Timeline({
   career,
   onSelect,
+  print = false,
 }: {
   career: Career;
   onSelect?: (e: Entry) => void;
+  print?: boolean;
 }) {
   const [filter, setFilter] = useState("all"),
     [period, setPeriod] = useState("all");
   const [expanded, setExpanded] = useState(false),
-    [width, setWidth] = useState(800),
+    [width, setWidth] = useState(print ? 1000 : 800),
     [view, setView] = useState<FlowView>(fitView);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const chart = useRef<HTMLDivElement>(null),
@@ -57,6 +59,7 @@ export function Timeline({
     setView(fitView);
   }, [entries]);
   useEffect(() => {
+    if (print) return;
     const el = chart.current;
     if (!el) return;
     const resize = () => {
@@ -70,7 +73,7 @@ export function Timeline({
     const observer = new ResizeObserver(resize);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [expanded, layout.items.length > 0]);
+  }, [expanded, layout.items.length > 0, print]);
   useEffect(() => {
     if (!expanded) return;
     const old = document.body.style.overflow;
@@ -372,6 +375,7 @@ export function Timeline({
               className="duration-chart"
               width={width}
               height={layout.height}
+              viewBox={print ? `0 0 ${width} ${layout.height}` : undefined}
               aria-label="실제 기간에 따른 학력·경력·활동"
             >
               <defs>

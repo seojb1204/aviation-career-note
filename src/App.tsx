@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import {
   Plane,
   LayoutDashboard,
@@ -680,6 +681,8 @@ export default function App({
           {page === "teacher" && (role === "teacher" || role === "admin") && (
             <CurrentStudents
               backend={remote?.backend}
+              viewerKey={remote?.workspace.userId || 'demo'}
+              onDemoSave={remote ? undefined : async career=>save({...state,career})}
               criteria={state.criteria}
               demo={[
                 {
@@ -1068,8 +1071,8 @@ export default function App({
             <button
               className="export-option"
               onClick={() => {
-                setExportOpen(false);
-                setTimeout(() => window.print(), 100);
+                flushSync(() => setExportOpen(false));
+                window.print();
               }}
             >
               <FileText />
@@ -1172,7 +1175,7 @@ export default function App({
         </p>
         {summary}
         <h2>커리어 타임라인</h2>
-        <Timeline career={selectedCareer} />
+        <Timeline career={selectedCareer} print />
         <h2>취업 역량 비교</h2>
         <Radar
           career={selectedCareer}

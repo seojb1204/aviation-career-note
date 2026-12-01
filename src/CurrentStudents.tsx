@@ -12,16 +12,22 @@ import { createExcel, download } from "./exports";
 import { metricStatus, metricSummary } from "./reporting";
 import ChangeHistory from "./ChangeHistory";
 import StudentCareerView from "./StudentCareerView";
+import CareerEditor from "./CareerEditor";
 
 export default function CurrentStudents({
   backend,
   demo,
   criteria,
+  viewerKey = 'demo',
+  onDemoSave,
 }: {
-  backend?: Pick<Backend, "listCurrentStudents" | "listChanges">;
+  backend?: Pick<Backend, "listCurrentStudents" | "listChanges" | "saveStudent">;
   demo: CurrentStudent[];
   criteria: Criteria;
+  viewerKey?: string;
+  onDemoSave?: (career: CurrentStudent['career']) => Promise<void>;
 }) {
+  const [editing,setEditing] = useState<CurrentStudent|null>(null);
   const [rows, setRows] = useState<CurrentStudent[]>(backend ? [] : demo);
   const [selected, setSelected] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -59,7 +65,7 @@ export default function CurrentStudents({
       setSelected((id) => (next.some((s) => s.owner_id === id) ? id : null));
       setCheckedAt(new Date().toLocaleString("ko-KR"));
     } catch (e) {
-      if (request === generation.current) setError((e as Error).message);
+      if (request === generation.current) {setError((e as Error).message);setEditing(null);}
     } finally {
       if (request === generation.current) setBusy(false);
     }
@@ -197,6 +203,7 @@ export default function CurrentStudents({
                 ? new Date(current.updated_at).toLocaleString("ko-KR")
                 : "체험 기록"}
             </p>
+            {(backend?.saveStudent || onDemoSave) && <button className="button primary" onClick={()=>setEditing(structuredClone(current))}>기본정보·기록 편집</button>}
             <StudentCareerView key={current.owner_id} career={current.career} criteria={criteria}/>
 <details><summary>변경 이력</summary>            <ChangeHistory
               key={current.owner_id + checkedAt}
@@ -381,6 +388,14 @@ export default function CurrentStudents({
             )}
           </>
         ))}
+      {editing && <CareerEditor career={editing.career} draftKey={`staff:${viewerKey}:${editing.owner_id}`} onClose={()=>setEditing(null)} onSave={async career=>{
+        const saved = backend?.saveStudent ? await backend.saveStudent(editing,career) : await (async()=>{
+          if(!onDemoSave)throw Error('편집 권한이 없습니다.');
+          await onDemoSave(career);return {...editing,career,revision:editing.revision+1,updated_at:new Date().toISOString()};
+        })();
+        setRows(currentRows=>currentRows.map(row=>row.owner_id===saved.owner_id?saved:row));
+        setCheckedAt(new Date().toLocaleString('ko-KR'));
+      }}/>}
     </section>
   );
 }

@@ -31,6 +31,7 @@ export interface Workspace {
   state: AppState;
 }
 export interface Backend {
+  saveStudent?: (student: CurrentStudent, career: Career) => Promise<CurrentStudent>;
   loadEditing?: import("./editingDraft").DraftStore["loadEditing"];
   saveEditing?: import("./editingDraft").DraftStore["saveEditing"];
   listChanges?: (owner: string, before?: number) => Promise<Change[]>;

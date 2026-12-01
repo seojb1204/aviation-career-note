@@ -111,6 +111,13 @@ export async function createExcel(
     s.columns = headers.map(() => ({ width: 24 }));
     return s;
   };
+  const metricKey = (m: Criteria['metrics'][number]) => JSON.stringify([m.id,m.name,m.source,m.aggregation,m.subtype,m.unit]);
+  const summaryMetrics = [...new Map(items.flatMap(item=>item.criteria.metrics.map(m=>[metricKey(m),m] as const))).values()];
+  const summary = sheet('학생별 요약', ['이름','학번','학과','학년','이메일','전화','마지막 저장 / 제출','자료 구분',
+    ...summaryMetrics.map(m=>`${m.name} (${m.unit})`),
+    ...Object.values(categories).map(c=>c.label),'자료 ID']);
+  summary.views = [{state:'frozen',xSplit:2,ySplit:1}];
+  summary.columns.forEach((column,i)=>column.width=i<4?14:i<8?24:22);
   const profiles = sheet("기본 정보", [
     "제출 ID",
     "이름",
@@ -157,6 +164,12 @@ export async function createExcel(
   for (const item of items) {
     const { career: c, criteria: k } = item;
     const id = item.id || item.currentOwnerId || "개인 작성본";
+    summary.addRow([c.profile.name,c.profile.studentId,c.profile.department,c.profile.grade,c.profile.email,c.profile.phone,
+      item.updatedAt || item.submittedAt || '',item.id?'과거 제출본':item.currentOwnerId?'최신 저장 기록':'개인 작성본',
+      ...summaryMetrics.map(m=>k.metrics.some(own=>metricKey(own)===metricKey(m))?actual(c,m):null),
+      ...Object.keys(categories).map(category=>c.entries.filter(e=>e.category===category).map(e=>
+        `${e.title}${e.organization&&e.organization!==e.title?' · '+e.organization:''} (${e.start}${categories[e.category].point?'':'~'+(e.ongoing?'현재':e.end)})${entryValue(e)!==null?' · '+format(entryValue(e)):''}`
+      ).join(' | ')), id]);
     profiles.addRow([
       id,
       c.profile.name,
@@ -217,6 +230,7 @@ export async function createExcel(
     };
     s.eachRow((r) => (r.alignment = { vertical: "top", wrapText: true }));
   }
+  summary.eachRow(r=>{r.alignment={vertical:'middle',wrapText:false};r.height=24;});
   return new Blob([(await book.xlsx.writeBuffer()) as ArrayBuffer], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });

@@ -9,7 +9,7 @@ from psycopg import sql
 
 TABLES=['auth.users','auth.identities','public.career_departments','public.career_memberships',
         'public.career_drafts','public.career_criteria_versions','public.career_submissions',
-        'public.career_changes','career_private.membership_audit','career_private.enrollment_settings','career_private.editing_drafts']
+        'public.career_changes','career_private.membership_audit','career_private.enrollment_settings','career_private.editing_drafts','career_private.staff_edit_audit']
 def main():
     os.umask(0o077)
     directory=Path('/var/backups/career-note')

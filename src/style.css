@@ -1736,6 +1736,7 @@ textarea {
     print-color-adjust: exact;
   }
   .sidebar,
+  .demo-return,
   .main,
   .modal-backdrop,
   .toast,
@@ -1745,6 +1746,12 @@ textarea {
   .print-document {
     display: block;
     color: #203651;
+  }
+  .print-document .duration-chart {
+    width: 100%;
+    height: auto;
+    max-height: 65mm;
+    break-inside: avoid;
   }
   .print-document h1 {
     font-size: 22pt;

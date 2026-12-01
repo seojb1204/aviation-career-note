@@ -24,6 +24,14 @@ test("실제 XLSX 생성 후 다시 열어 한글·0값·전체 활동·표 구�
     0,
   );
   assert.equal(workbook.getWorksheet("역량 현황")!.rowCount, 7);
+  assert.equal(workbook.worksheets[0].name,'학생별 요약');
+  const summary=workbook.worksheets[0];
+  assert.equal(summary.rowCount,2);
+  assert.equal(summary.getRow(2).getCell(1).value,'김하늘');
+  assert.equal(summary.getRow(2).getCell(2).value,s.career.profile.studentId);
+  assert.equal(summary.getRow(2).getCell(9).value,4.2);
+  assert.ok(JSON.stringify(summary.getRow(2).values).includes('TOEIC'));
+  assert.notEqual(summary.getRow(2).alignment.wrapText,true); // XLSX omits the default false value.
   await mkdir("artifacts", { recursive: true });
   await writeFile("artifacts/가상학생_검증.xlsx", data);
 });

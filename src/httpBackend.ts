@@ -64,6 +64,10 @@ export function createHttpBackend(): Backend {
   };
   return {
     load,
+    saveStudent: async (student, career) => {
+      const result = await api('students/' + encodeURIComponent(student.owner_id), {career, revision:student.revision});
+      return {...student, career:structuredClone(career), ...result};
+    },
     loadEditing: (slot = "bulk") => api("editing?slot="+slot),
     saveEditing: (payload, version, slot="bulk") => api("editing", { payload, version, slot }),
     listCurrentStudents: (after) =>

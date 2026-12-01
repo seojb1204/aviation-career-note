@@ -23,6 +23,24 @@ def test_cross_origin_write_rejected_before_database():
     for origin in (None,'https://attacker.example','null'):
         headers={'origin':origin} if origin else {}
         assert client.post('/api/save',json={},headers=headers).status_code==403
+        assert client.post('/api/students/20000000-0000-4000-8000-000000000010',json={},headers=headers).status_code==403
+
+def test_staff_edit_target_cannot_set_actor(monkeypatch):
+    from uuid import UUID
+    calls=[]
+    class Conn:
+        def execute(self,query,params):
+            calls.append((query,params));return self
+        def fetchone(self):return {'result':{'revision':3,'updated_at':'2026-12-01T00:00:00Z'}}
+    @contextmanager
+    def session(request):yield Conn(),'real-teacher-session-id'
+    monkeypatch.setattr(module,'authorized',session)
+    target='20000000-0000-4000-8000-000000000010'
+    response=client.post('/api/students/'+target,json={'career':{},'revision':2,'actor':'forged-admin','role':'admin'},headers={'Origin':module.ORIGIN})
+    assert response.status_code==200
+    assert calls[0][1][0]==UUID(target)
+    assert calls[0][1][2]==2
+    assert len(calls[0][1])==3
 
 def test_non_json_rejected():
     assert client.post('/api/save',content='x',headers={'Origin':module.ORIGIN,'Content-Type':'text/plain'}).status_code==415

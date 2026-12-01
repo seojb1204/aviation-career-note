@@ -40,6 +40,7 @@ before(async () => {
     "db/admin-roles.sql",
     "db/current-students.sql",
     "db/change-log.sql",
+    "db/staff-edit.sql",
   ])
     await db.exec(await readFile(path, "utf8"));
   await db.query(
@@ -78,6 +79,23 @@ before(async () => {
   }
 });
 after(() => db.close());
+
+test('교수자·관리자 학생 전체 편집: 본인 학과만, 충돌 차단, 감사 이력과 원본 제출 보존',async()=>{
+ const owner=id(40), original=seed().career, edited=structuredClone(original);
+ edited.profile.name='교수자가 보완한 이름';edited.profile.studentId='20261234';edited.entries[0].title='학력 보완';edited.entries.pop();
+ for(const actor of [student,outsider,inactive,null])await assert.rejects(()=>asUser(actor,'select public.career_save_student($1,$2,1)',[owner,JSON.stringify(edited)]),/not_authorized/);
+ for(const target of [id(70),id(71),teacher,admin])await assert.rejects(()=>asUser(teacher,'select public.career_save_student($1,$2,1)',[target,JSON.stringify(edited)]),/not_authorized/);
+ await assert.rejects(()=>asUser(teacher,'select public.career_save_student($1,$2,1)',[owner,JSON.stringify({...edited,entries:[{...edited.entries[0],value:-1}]})]),/invalid_career/);
+ await asUser(teacher,'select public.career_save_student($1,$2,1)',[owner,JSON.stringify(edited)]);
+ assert.equal((await asUser(owner,'select career from public.career_drafts')).rows[0].career.profile.name,edited.profile.name);
+ await assert.rejects(()=>asUser(owner,'select public.career_save_draft($1,1)',[JSON.stringify(original)]),/revision_conflict/);
+ await assert.rejects(()=>asUser(teacher,'select public.career_save_student($1,$2,1)',[owner,JSON.stringify(original)]),/revision_conflict/);
+ await asUser(admin,'select public.career_save_student($1,$2,2)',[owner,JSON.stringify(original)]);
+ const audit=(await db.query<any>('select actor_id,owner_id,revision from career_private.staff_edit_audit where owner_id=$1 order by revision',[owner])).rows;
+ assert.deepEqual(audit,[{actor_id:teacher,owner_id:owner,revision:2},{actor_id:admin,owner_id:owner,revision:3}]);
+ await assert.rejects(()=>asUser(teacher,'select * from career_private.staff_edit_audit'),/permission denied/);
+ await assert.rejects(()=>asUser(null,'select public.career_save_student($1,$2,3)',[owner,JSON.stringify(original)],'anon'),/permission denied/);
+});
 test("변경 로그: 본인·담당 교수자만 조회, 삭제 내용 미보관, 충돌과 실패는 기록하지 않음", async () => {
   const owner = id(11);
   const original = seed().career;

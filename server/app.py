@@ -170,6 +170,13 @@ def members(request: Request, after: UUID | None=None):
     with authorized(request) as (conn,uid):
         return conn.execute('select * from public.career_list_members(%s)',(after,)).fetchall()
 
+@app.post('/api/students/{owner}')
+def save_student(request: Request, owner: UUID, body: dict):
+    # owner is the target, never the actor; the session and SQL establish staff authority.
+    with authorized(request) as (conn,uid):
+        return conn.execute('select public.career_save_student(%s,%s,%s) as result',
+                            (owner,Jsonb(body.get('career')),body.get('revision'))).fetchone()['result']
+
 @app.get('/api/changes/{owner}')
 def changes(request: Request, owner: UUID, before: int | None=None):
     with authorized(request) as (conn,uid):
