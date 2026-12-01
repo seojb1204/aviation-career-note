@@ -2701,3 +2701,6 @@ main:has(.dashboard-actions) {
 
 .department-summary,.student-filters{margin:12px 0}.department-summary summary,.student-filters summary{padding:12px;background:#eef3f9;border-radius:8px;cursor:pointer}.student-filters .form-grid{margin-top:12px}
 @media(max-width:700px){.criteria-list .criterion{padding:12px;margin-bottom:8px}.criteria-list{gap:8px}.criteria-list .form-grid label{font-size:12px}.criteria-list input{font-size:14px}.criteria-list .criterion>.form-grid{margin-bottom:0}}
+
+.student-career-view{min-width:0;margin:20px 0;display:grid;gap:20px}.student-career-view>.panel{margin:0}.student-career-view .panel-head{flex-wrap:wrap;gap:12px}
+@media(max-width:700px){.student-career-view>.panel{padding:12px}.student-career-view .panel-head h2{font-size:18px}.student-career-view .segmented{max-width:100%}}

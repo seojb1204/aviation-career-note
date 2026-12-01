@@ -13,6 +13,7 @@ test("교수자 최신 기록: 전체 페이지 조회, 상세 재조회·수정
     window: dom.window,
     document: dom.window.document,
     HTMLElement: dom.window.HTMLElement,
+    ResizeObserver: class { observe(){} disconnect(){} },
     IS_REACT_ACT_ENVIRONMENT: true,
   });
   const { render, fireEvent, act, cleanup } = await import(
@@ -54,17 +55,23 @@ test("교수자 최신 기록: 전체 페이지 조회, 상세 재조회·수정
       fireEvent.click(ui.getByRole("button", { name: "학생0 기록 보기" })),
     );
     assert.ok(ui.getByText("학생0의 최신 기록"));
+    assert.ok(ui.getByRole('heading',{name:'커리어 흐름'}));
+    assert.ok(ui.getByRole('heading',{name:'취업 준비 현황'}));
+    fireEvent.click(ui.getByRole('button',{name:'합격자 평균'}));
+    assert.ok(ui.getByRole('button',{name:'합격자 평균'}).classList.contains('active'));
+    assert.equal(ui.queryByRole('button',{name:'이 기록 수정'}),null);
     rows[0].career.entries[0].title = "수정 후 새 제목";
     await act(async () =>
       fireEvent.click(ui.getByRole("button", { name: "최신 기록 새로고침" })),
     );
-    assert.ok(ui.getByText("수정 후 새 제목"));
+    assert.ok(ui.getAllByText("수정 후 새 제목").length);
     fail = true;
     await act(async () =>
       fireEvent.click(ui.getByRole("button", { name: "최신 기록 새로고침" })),
     );
     assert.match(ui.getByRole("alert").textContent || "", /권한/);
-    assert.equal(ui.queryByText("수정 후 새 제목"), null);
+    assert.equal(ui.queryAllByText("수정 후 새 제목").length, 0);
+    assert.equal(ui.queryByRole("heading",{name:"커리어 흐름"}),null);
     fail = false;
     rows.splice(0, 1);
     await act(async () =>

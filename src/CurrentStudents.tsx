@@ -10,6 +10,7 @@ import type { Backend, CurrentStudent } from "./backend";
 import { createExcel, download } from "./exports";
 import { metricStatus, metricSummary } from "./reporting";
 import ChangeHistory from "./ChangeHistory";
+import StudentCareerView from "./StudentCareerView";
 
 export default function CurrentStudents({
   backend,
@@ -188,11 +189,6 @@ export default function CurrentStudents({
         !error &&
         (current ? (
           <>
-            <ChangeHistory
-              key={current.owner_id + checkedAt}
-              backend={backend}
-              owner={current.owner_id}
-            />
             <p>
               {current.career.profile.studentId || "학번 미입력"} ·{" "}
               {current.career.profile.grade || "학년 미입력"} · 마지막 저장{" "}
@@ -200,28 +196,13 @@ export default function CurrentStudents({
                 ? new Date(current.updated_at).toLocaleString("ko-KR")
                 : "체험 기록"}
             </p>
-            <div className="mobile-student-cards">{criteria.metrics.map(m=><div className="student-card" key={m.id}><strong>{m.name}</strong><span>{format(actual(current.career,m))} {m.unit} · {metricStatus(current.career,m)}</span></div>)}</div>
-            <div className="table-scroll desktop-students">
-              <table className="students">
-                <thead>
-                  <tr>
-                    {criteria.metrics.map((m) => (
-                      <th key={m.id}>{m.name}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    {criteria.metrics.map((m) => (
-                      <td key={m.id}>
-                        {format(actual(current.career, m))} {m.unit} ·{" "}
-                        {metricStatus(current.career, m)}
-                      </td>
-                    ))}
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <StudentCareerView key={current.owner_id} career={current.career} criteria={criteria}/>
+<details><summary>변경 이력</summary>            <ChangeHistory
+              key={current.owner_id + checkedAt}
+              backend={backend}
+              owner={current.owner_id}
+            />
+</details>
             <h3>날짜별 기록</h3>
 
             {[...current.career.entries]
