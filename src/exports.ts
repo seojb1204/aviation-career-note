@@ -235,6 +235,37 @@ export async function createExcel(
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
 }
+export async function createStaffExcel(items: { career: Career; criteria: Criteria; currentOwnerId: string; updatedAt: string }[]) {
+  const { default: ExcelJS } = await import("exceljs");
+  const book = new ExcelJS.Workbook();
+  book.creator = "커리어노트";
+  const metricKey = (m: Criteria['metrics'][number]) => JSON.stringify([m.id, m.name, m.source, m.aggregation, m.subtype, m.unit]);
+  const metrics = [...new Map(items.flatMap(item => item.criteria.metrics.map(m => [metricKey(m), m] as const))).values()];
+  const categoryKeys = Object.keys(categories) as (keyof typeof categories)[];
+  const addSheet = (name: string, headers: string[]) => {
+    const sheet = book.addWorksheet(name);
+    sheet.addRow(headers);
+    sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+    sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF233F63" } };
+    sheet.views = [{ state: "frozen", xSplit: 2, ySplit: 1 }];
+    sheet.columns = headers.map((_, index) => ({ width: index < 2 ? 17 : 23 }));
+    sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
+    return sheet;
+  };
+  const summary = addSheet("학생별 요약", ["이름", "학번", "학과", "학년", "마지막 저장", ...metrics.map(m => `${m.name} (${m.unit})`), ...categoryKeys.map(key => `${categories[key].label} (건)`)]);
+  const detail = addSheet("기록 상세", ["이름", "학번", "학과", "분야", "기록명", "기관", "시작·취득일", "종료일", "진행 중", "수치", "만점", "세부 구분", "상세 내용"]);
+  for (const { career, criteria, updatedAt } of items) {
+    const { profile, entries } = career;
+    summary.addRow([profile.name, profile.studentId, profile.department, profile.grade, updatedAt,
+      ...metrics.map(m => criteria.metrics.some(own => metricKey(own) === metricKey(m)) ? actual(career, m) : null),
+      ...categoryKeys.map(key => entries.filter(e => e.category === key).length)]);
+    for (const entry of entries) detail.addRow([profile.name, profile.studentId, profile.department, categories[entry.category].label,
+      entry.title, entry.organization, entry.start, entry.end, entry.ongoing ? "예" : "아니오", entryValue(entry), entry.scale, entry.subtype, entry.description]);
+  }
+  summary.eachRow(row => { row.alignment = { vertical: "middle", wrapText: false }; row.height = 24; });
+  detail.eachRow(row => { row.alignment = { vertical: "top", wrapText: true }; });
+  return new Blob([(await book.xlsx.writeBuffer()) as ArrayBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
 export function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

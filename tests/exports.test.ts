@@ -3,7 +3,31 @@ import assert from "node:assert/strict";
 import { writeFile, mkdir } from "node:fs/promises";
 import ExcelJS from "exceljs";
 import { seed } from "../src/seed";
-import { createWord, createExcel } from "../src/exports";
+import { createWord, createExcel, createStaffExcel } from "../src/exports";
+test("교수자 Excel은 두 시트에서 학생별 한 줄과 이름이 있는 개별 기록을 보인다", async () => {
+  const first = seed();
+  const second = seed();
+  second.career.profile.name = "이서연";
+  second.career.profile.studentId = "20260002";
+  second.career.entries = [];
+  first.career.entries[0].value = 0;
+  const blob = await createStaffExcel([first, second].map((state, index) => ({
+    career: state.career, criteria: state.criteria, currentOwnerId: `student-${index}`, updatedAt: "2026-12-01T00:00:00Z",
+  })));
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(Buffer.from(await blob.arrayBuffer()) as any);
+  assert.deepEqual(book.worksheets.map(sheet => sheet.name), ["학생별 요약", "기록 상세"]);
+  const summary = book.worksheets[0];
+  assert.equal(summary.rowCount, 3);
+  assert.equal(summary.getRow(2).getCell(1).value, "김하늘");
+  assert.equal(summary.getRow(3).getCell(1).value, "이서연");
+  assert.equal(summary.getRow(3).getCell(2).value, "20260002");
+  assert.equal(summary.getRow(3).getCell(6).value, 0);
+  const detail = book.worksheets[1];
+  assert.equal(detail.rowCount, first.career.entries.length + 1);
+  assert.equal(detail.getRow(2).getCell(1).value, "김하늘");
+  assert.equal(detail.getRow(2).getCell(10).value, 0);
+});
 test("실제 XLSX 생성 후 다시 열어 한글·0값·전체 활동·표 구조 검증", async () => {
   const s = seed();
   s.career.entries[0].value = 0;

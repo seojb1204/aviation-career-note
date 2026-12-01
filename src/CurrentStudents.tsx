@@ -8,7 +8,7 @@ import {
   type Entry,
 } from "./domain";
 import type { Backend, CurrentStudent } from "./backend";
-import { createExcel, download } from "./exports";
+import { createStaffExcel, download } from "./exports";
 import { metricStatus, metricSummary } from "./reporting";
 import ChangeHistory from "./ChangeHistory";
 import StudentCareerView from "./StudentCareerView";
@@ -164,7 +164,7 @@ export default function CurrentStudents({
             setExporting(true);
             try {
               download(
-                await createExcel(
+                await createStaffExcel(
                   (current ? [current] : filtered).map((s) => ({
                     career: s.career,
                     criteria,
