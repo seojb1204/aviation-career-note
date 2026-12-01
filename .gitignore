@@ -6,3 +6,12 @@ artifacts/
 *.tgz
 
 *.tsbuildinfo
+__pycache__/
+.pytest_cache/
+.venv/
+
+*.pem
+*.key
+.deployment-secrets/
+*.dump
+*.sql.gz

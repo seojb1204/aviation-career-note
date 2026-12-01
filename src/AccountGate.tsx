@@ -16,6 +16,7 @@ import {
   startGoogleSignIn,
 } from "./auth";
 import "./style.css";
+import UsageGuide from './UsageGuide';
 const backend = client ? createBackend(client) : null;
 
 function AuthScreen({
@@ -66,8 +67,7 @@ function AuthScreen({
           <Plane size={28} />
           <strong>커리어노트</strong>
         </div>
-        <h1>나의 성장을 이어서 기록하세요.</h1>
-        <p>Google 계정으로 시작하고, 어디서든 내 기록을 이어서 확인하세요.</p>
+        <h1>로그인</h1>
         <button
           className="button google-login full"
           onClick={googleLogin}
@@ -81,10 +81,6 @@ function AuthScreen({
             {error}
           </p>
         )}
-        <p className="account-hint">
-          처음 로그인하면 학생 계정으로 시작합니다. 교수자 권한은 담당자가
-          별도로 등록합니다.
-        </p>
         <details className="account-email">
           <summary>발급받은 이메일 계정으로 로그인</summary>
           <form onSubmit={login}>
@@ -113,21 +109,9 @@ function AuthScreen({
             </button>
           </form>
         </details>
-        <div className="account-steps">
-          <h2>학생은 이렇게 사용해요</h2>
-          <ol>
-            <li>Google 로그인으로 내 공간을 만듭니다.</li>
-            <li>커리어 기록에서 기본 정보와 활동을 입력하고 저장합니다.</li>
-            <li>내 대시보드·타임라인·역량 비교에서 기록을 확인합니다.</li>
-            <li>교수자에게 공유할 때만 동의 후 제출합니다.</li>
-          </ol>
-        </div>
-        <div className="notice">
-          가상 데이터 검증 단계입니다. 실제 학생 개인정보를 입력하지 마세요.
-          같은 Google 계정으로 다시 로그인하면 저장한 기록을 불러옵니다.
-        </div>
+        <details><summary>이용 안내</summary><UsageGuide/></details>
         <button className="text-button account-demo" onClick={onDemo}>
-          로그인 없이 가상 데이터 둘러보기
+          로그인 없이 둘러보기
         </button>
       </section>
     </main>
@@ -305,10 +289,6 @@ export default function AccountGate() {
     return (
       <>
         <div className="demo-return">
-          <span>
-            이 브라우저에서만 사용하는 가상 데이터 체험입니다. 계정 기록과
-            별개입니다.
-          </span>
           <button className="button" onClick={() => setDemo(false)}>
             로그인 화면으로
           </button>

@@ -31,6 +31,8 @@ export interface Workspace {
   state: AppState;
 }
 export interface Backend {
+  listChanges?: (owner: string, before?: number) => Promise<Change[]>;
+  listCurrentStudents: (after?: string) => Promise<CurrentStudent[]>;
   listMembers: (after?: string) => Promise<Member[]>;
   updateMember: (
     member: Member,
@@ -46,6 +48,20 @@ export interface Backend {
     requestId: string,
   ) => Promise<AppState>;
   signOut: () => Promise<void>;
+}
+export interface Change {
+  id: number;
+  owner_id: string;
+  revision: number;
+  entry_id: string | null;
+  kind: 'added' | 'edited' | 'deleted' | 'profile';
+  changed_at: string;
+}
+export interface CurrentStudent {
+  owner_id: string;
+  career: Career;
+  revision: number;
+  updated_at: string;
 }
 export const emptyCareer = (): Career => ({
   profile: {
@@ -138,7 +154,7 @@ export function createBackend(client: SupabaseClient): Backend {
       role === "student"
         ? client
             .from("career_drafts")
-            .select("career,revision")
+            .select("career,revision,updated_at")
             .eq("owner_id", identity.user.id)
             .maybeSingle()
         : Promise.resolve({ data: null, error: null }),
@@ -194,12 +210,27 @@ export function createBackend(client: SupabaseClient): Backend {
         schema: 1,
         career: draft.data?.career || emptyCareer(),
         revision: draft.data?.revision || 0,
+        savedAt: draft.data?.updated_at,
         criteria: criteria.data?.criteria || emptyCriteria(),
         submissions,
       },
     };
   };
   return {
+    listChanges: async (owner, before) => {
+      let query = client.from('career_changes').select('id,owner_id,revision,entry_id,kind,changed_at').eq('owner_id', owner).order('id', {ascending: false}).limit(50);
+      if (before) query = query.lt('id', before);
+      const {data, error} = await query;
+      if (error) throw readableError(error);
+      return data || [];
+    },
+    listCurrentStudents: async (after) => {
+      const { data, error } = await client.rpc("career_list_current_students", {
+        p_after: after || null,
+      });
+      if (error) throw readableError(error);
+      return data || [];
+    },
     listMembers: async (after) => {
       const { data, error } = await client.rpc("career_list_members", {
         p_after: after || null,
@@ -235,6 +266,7 @@ export function createBackend(client: SupabaseClient): Backend {
         ...current,
         career: structuredClone(next.career),
         revision: data.revision,
+        savedAt: data.updated_at || new Date().toISOString(),
       };
     },
     submit: async (state, semester, consent, requestId) => {
@@ -259,7 +291,7 @@ export const serverConfigured =
   !!env.VITE_SUPABASE_URL && !!env.VITE_SUPABASE_PUBLISHABLE_KEY;
 export const configIncomplete =
   !!env.VITE_SUPABASE_URL !== !!env.VITE_SUPABASE_PUBLISHABLE_KEY;
-export const client = serverConfigured
+export const client = serverConfigured && env.VITE_API_MODE !== 'http'
   ? createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_PUBLISHABLE_KEY, {
       auth: {
         persistSession: true,

@@ -87,6 +87,7 @@ export interface Submission {
   criteria: Criteria;
 }
 export interface AppState {
+  savedAt?: string;
   schema: 1;
   career: Career;
   criteria: Criteria;

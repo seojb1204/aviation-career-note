@@ -1,0 +1,79 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import React from "react";
+import CurrentStudents from "../src/CurrentStudents";
+import { seed } from "../src/seed";
+import type { CurrentStudent } from "../src/backend";
+test("교수자 최신 기록: 전체 페이지 조회, 상세 재조회·수정 갱신, 실패 시 오래된 자료 숨김·재시도", async () => {
+  const dom = new JSDOM("<!doctype html><body></body>", {
+    url: "https://example.test",
+  });
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+    HTMLElement: dom.window.HTMLElement,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const { render, fireEvent, act, cleanup } = await import(
+    "@testing-library/react"
+  );
+  const s = seed();
+  let fail = false;
+  const rows: CurrentStudent[] = Array.from({ length: 51 }, (_, i) => ({
+    owner_id: String(i).padStart(3, "0"),
+    career: {
+      ...structuredClone(s.career),
+      profile: { ...s.career.profile, name: `학생${i}`, studentId: `S${i}` },
+    },
+    revision: 1,
+    updated_at: "2026-11-30T00:00:00Z",
+  }));
+  const calls: (string | undefined)[] = [];
+  const backend = {
+    listCurrentStudents: async (after?: string) => {
+      calls.push(after);
+      if (fail) throw Error("권한이 없습니다");
+      return structuredClone(
+        rows.filter((s) => !after || s.owner_id > after).slice(0, 50),
+      );
+    },
+  };
+  const ui = render(
+    React.createElement(CurrentStudents, {
+      backend,
+      demo: [],
+      criteria: s.criteria,
+    }),
+  );
+  try {
+    await act(async () => {});
+    assert.ok(ui.getByText("학생50"));
+    assert.deepEqual(calls, [undefined, "049"]);
+    await act(async () =>
+      fireEvent.click(ui.getByRole("button", { name: "학생0 기록 보기" })),
+    );
+    assert.ok(ui.getByText("학생0의 최신 기록"));
+    rows[0].career.entries[0].title = "수정 후 새 제목";
+    await act(async () =>
+      fireEvent.click(ui.getByRole("button", { name: "최신 기록 새로고침" })),
+    );
+    assert.ok(ui.getByText("수정 후 새 제목"));
+    fail = true;
+    await act(async () =>
+      fireEvent.click(ui.getByRole("button", { name: "최신 기록 새로고침" })),
+    );
+    assert.match(ui.getByRole("alert").textContent || "", /권한/);
+    assert.equal(ui.queryByText("수정 후 새 제목"), null);
+    fail = false;
+    rows.splice(0, 1);
+    await act(async () =>
+      fireEvent.click(ui.getByRole("button", { name: "최신 기록 새로고침" })),
+    );
+    assert.equal(ui.queryByText("학생0의 최신 기록"), null);
+    assert.ok(ui.getByText("학생50"));
+  } finally {
+    cleanup();
+    dom.window.close();
+  }
+});

@@ -1,0 +1,15 @@
+[Unit]
+Description=Career Note logical data backup
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/career-note.env
+ExecStart=/opt/career-note/venv/bin/python /opt/career-note/backup.py
+User=root
+UMask=0077
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/backups/career-note
+ProtectHome=true
+

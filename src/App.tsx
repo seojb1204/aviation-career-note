@@ -30,7 +30,6 @@ import {
   achievement,
   categories,
   format,
-  submit,
   today,
   type AppState,
   type Entry,
@@ -43,27 +42,30 @@ import { Modal, EntryForm, ProfileForm, CriteriaForm } from "./Forms";
 import { createWord, createExcel, download, exportSnapshots } from "./exports";
 import type { Backend, Workspace, Role } from "./backend";
 import GrowthComparison from "./GrowthComparison";
-import BulkEntry from "./BulkEntry";
+import CareerEditor from "./CareerEditor";
+import CareerCards from "./CareerCards";
 import AdminMembers from "./AdminMembers";
-import { appendBulk } from "./bulk";
+import CurrentStudents from "./CurrentStudents";
+import ChangeHistory from "./ChangeHistory";
+import UsageGuide from "./UsageGuide";
+import { personalCsv } from "./reporting";
 import "./style.css";
 const studentNav = [
   ["dashboard", "나의 대시보드", LayoutDashboard],
-  ["career", "커리어 기록", NotebookPen],
-  ["timeline", "커리어 타임라인", History],
-  ["analysis", "역량 비교", ChartNoAxesCombined],
-  ["submissions", "제출 및 성장 기록", Send],
+  ["career", "기록 입력·수정", NotebookPen],
+  ["submissions", "이전 제출 기록", History],
 ] as const;
 const teacherNav = [
   ["teacher", "학생 현황", Users],
+  ["archives", "이전 제출 기록", History],
   ["criteria", "평가 기준 관리", Settings],
 ] as const;
 const titles: Record<string, string> = {
   dashboard: "나의 대시보드",
-  career: "커리어 기록",
-  timeline: "커리어 타임라인",
-  analysis: "역량 비교",
-  submissions: "제출 및 성장 기록",
+  career: "기록 입력·수정",
+  timeline: "성장 그래프",
+  submissions: "이전 제출 기록",
+  archives: "이전 제출 기록",
   teacher: "학생 현황",
   criteria: "평가 기준 관리",
   guide: "이용 안내",
@@ -112,6 +114,7 @@ export default function App({
   const [menu, setMenu] = useState(false);
   const [entry, setEntry] = useState<Entry | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [cardGroup,setCardGroup]=useState<{title:string;entries:Entry[]}|null>(null);
   const [detail, setDetail] = useState<Entry | null>(null);
   const [error, setError] = useState(loaded.error);
   const [toast, setToast] = useState("");
@@ -120,17 +123,12 @@ export default function App({
   const [search, setSearch] = useState("");
   const [exporting, setExporting] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  const [submitOpen, setSubmitOpen] = useState(false);
-  const [consent, setConsent] = useState(false);
-  const [submitError, setSubmitError] = useState("");
   const [exportError, setExportError] = useState("");
-  const [semester, setSemester] = useState("2026-2");
-  const [busy, setBusy] = useState(false);
-  const [requestId, setRequestId] = useState("");
   const [view, setView] = useState<Submission | null>(null);
   const [compare, setCompare] = useState("");
   const [resetOpen, setResetOpen] = useState(false);
   const changePage = (p: string) => {
+    if(p === "career"){setBulkOpen(true);setMenu(false);return;}
     setPage(p);
     setView(null);
     setMenu(false);
@@ -246,16 +244,9 @@ export default function App({
   );
   const comparison = panel(
     "나의 취업 준비 현황",
-    "목표를 기준으로 현재 역량을 살펴보세요.",
+    "",
     <>
       <Radar career={selectedCareer} criteria={selectedCriteria} mode={mode} />
-      <div className="notice">
-        <Info size={16} />
-        <span>
-          달성률은 취업 합격 확률이 아닙니다. 합격자 평균은 확보된 자료가 있을
-          때만 비교합니다.
-        </span>
-      </div>
     </>,
     <div className="segmented">
       <button
@@ -273,10 +264,9 @@ export default function App({
     </div>,
   );
   const timeline = panel(
-    "시간으로 보는 나의 성장",
-    "쌓아온 경험이 하나의 커리어가 됩니다.",
+    "커리어 흐름",
+    "",
     <Timeline career={selectedCareer} onSelect={setDetail} />,
-    <span className="pill">{selectedCareer.entries.length}개의 기록</span>,
   );
   const details = (career = selectedCareer) => (
     <div className="record-list">
@@ -286,7 +276,7 @@ export default function App({
         </div>
       ) : (
         career.entries.map((e) => (
-          <button key={e.id} className="record" onClick={() => setDetail(e)}>
+          <button key={e.id} className="record" onClick={() => {setCardGroup(null);setDetail(e);}}>
             <span
               className="record-icon"
               style={{
@@ -339,11 +329,7 @@ export default function App({
       {summary}
       {timeline}
       {comparison}
-      {panel(
-        "제출된 전체 이력",
-        "제출 이후 수정한 작성본은 여기에 반영되지 않습니다.",
-        details(),
-      )}
+      {panel("제출된 전체 이력", "", details())}
     </>
   ) : null;
   return (
@@ -390,15 +376,6 @@ export default function App({
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="sidebar-note">
-            <Plane size={22} />
-            <strong>다음 비행을 준비하는 기록</strong>
-            <p>
-              오늘의 작은 경험이
-              <br />
-              내일의 가능성이 됩니다.
-            </p>
-          </div>
           <button className="guide-button" onClick={() => changePage("guide")}>
             <BookOpen size={18} />
             이용 안내
@@ -418,7 +395,7 @@ export default function App({
               <small>
                 {role === "student"
                   ? `${state.career.profile.department} · ${state.career.profile.grade}학년`
-                  : "가상 데이터 검토"}
+                  : "학생 최신 기록 확인"}
               </small>
             </span>
           </div>
@@ -446,7 +423,7 @@ export default function App({
             <strong>{titles[page]}</strong>
           </div>
           <div className="topbar-right">
-            <span className="demo-tag">가상 데이터</span>
+            {!remote && <span className="demo-tag">둘러보기</span>}
             {!remote && (
               <label className="role-select">
                 <span className="sr-only">체험 역할</span>
@@ -491,58 +468,28 @@ export default function App({
             )}
           </div>
         </header>
-        <div className="demo-banner">
-          <Info size={15} />
-          <span>
-            {remote
-              ? "서버 저장을 사용하는 가상 데이터 검증 환경입니다. 실제 학생 개인정보는 입력하지 마세요."
-              : "가상 데이터 체험 환경입니다. 이 브라우저에만 저장되며, 실제 개인정보를 입력하지 마세요. 서버 계정 연결 준비 중입니다."}
-          </span>
-        </div>
         <main>
           <div className="page-heading">
-            <div>
-              <p className="section-kicker">
-                {role === "student"
-                  ? "나의 가능성을 기록하는 공간"
-                  : "학생의 성장을 함께하는 공간"}
-              </p>
-              <h1>
-                {page === "dashboard"
-                  ? state.career.profile.name
-                    ? `${state.career.profile.name} 님, 오늘도 한 걸음 더.`
-                    : "나의 첫 커리어 기록을 시작해 보세요."
-                  : titles[page]}
-              </h1>
-              <p>
-                {page === "dashboard"
-                  ? "차곡차곡 쌓인 경험을 살펴보고, 다음 목표를 준비해 보세요."
-                  : page === "career"
-                    ? "나만의 경험과 성장을 빠짐없이 기록하세요."
-                    : page === "teacher"
-                      ? "학생이 동의하고 제출한 이력만 확인할 수 있습니다."
-                      : "기록을 바탕으로 현재를 이해하고 다음 단계를 준비하세요."}
-              </p>
-            </div>
-            {role === "student" && (
-              <div className="heading-actions">
-                <button className="button" onClick={() => setExportOpen(true)}>
-                  <Download size={17} />
-                  내보내기
-                </button>
-                <button className="button" onClick={() => setBulkOpen(true)}>
-                  <Plus size={18} />한 번에 추가
-                </button>
-                <button
-                  className="button primary"
-                  onClick={() => setEntry(initialEntry())}
-                >
-                  <Plus size={18} />
-                  기록 추가
-                </button>
-              </div>
-            )}
+            <h1>{titles[page]}</h1>
           </div>
+          {role === "student" && page === "dashboard" && (
+            <div className="dashboard-actions" aria-label="기록 작업">
+              <button
+                className="button primary"
+                onClick={() => setEntry(initialEntry())}
+              >
+                <Plus size={18} />새 기록 쓰기
+              </button>
+              <button className="button" onClick={() => setBulkOpen(true)}>
+                <NotebookPen size={18} />
+                전체 입력·수정
+              </button>
+              <button className="button" onClick={() => setExportOpen(true)}>
+                <Download size={18} />
+                내보내기
+              </button>
+            </div>
+          )}
           {error && (
             <div className="error" role="alert">
               {error}
@@ -553,217 +500,12 @@ export default function App({
           )}
           {page === "dashboard" && (
             <>
-              <section className="flight-card">
-                <div>
-                  <span className="flight-badge">나의 커리어 여정</span>
-                  <h2>경험은 기록할수록 선명해집니다.</h2>
-                  <p>
-                    지금까지 {state.career.entries.length}개의 경험을 쌓았어요.
-                    <br />
-                    기록을 점검하고 교수자에게 성장한 모습을 공유해 보세요.
-                  </p>
-                  <button onClick={() => changePage("career")}>
-                    내 기록 살펴보기 <ChevronRight size={16} />
-                  </button>
-                </div>
-                <div className="flight-art" aria-hidden="true">
-                  <div className="orbit one" />
-                  <div className="orbit two" />
-                  <div className="orbit three" />
-                  <Plane size={60} strokeWidth={1} />
-                  <span className="flight-point" />
-                  <div className="flight-caption">
-                    Your next chapter
-                    <br />
-                    <strong>starts here.</strong>
-                  </div>
-                </div>
-                <div className="submission-mini">
-                  <span>현재 제출 상태</span>
-                  <strong>
-                    {latest ? "제출본 보관 중" : "아직 제출하지 않았어요"}
-                  </strong>
-                  <p>
-                    {latest
-                      ? `${latest.semester}학기 · ${new Date(latest.submittedAt).toLocaleDateString("ko-KR")}`
-                      : "이력은 나에게만 공개되어 있어요."}
-                  </p>
-                  <button
-                    className="button"
-                    onClick={() => changePage("submissions")}
-                  >
-                    {latest ? "제출 기록 확인" : "제출 준비하기"}
-                  </button>
-                </div>
-              </section>
-              {summary}
+              <div className="profile-strip"><strong>{state.career.profile.name||'내 기록'}</strong><span>{state.career.profile.department}{state.career.profile.grade&&` · ${state.career.profile.grade}학년`}</span></div>
               {timeline}
-              <div className="dashboard-bottom">
-                <div>{comparison}</div>
-                {panel(
-                  "다음 목표를 찾아보세요",
-                  "교수자 목표 기준",
-                  <div className="goals">
-                    {state.criteria.metrics.map((m) => {
-                      const v = actual(state.career, m),
-                        a = achievement(v, m.target);
-                      return (
-                        <div className="goal" key={m.id}>
-                          <span
-                            className={
-                              a.percent !== null && a.percent >= 100
-                                ? "goal-check done"
-                                : "goal-check"
-                            }
-                          >
-                            {a.percent !== null && a.percent >= 100 ? (
-                              <Check size={15} />
-                            ) : (
-                              <span />
-                            )}
-                          </span>
-                          <div>
-                            <strong>{m.name}</strong>
-                            <p>
-                              {a.percent === null
-                                ? a.status
-                                : a.percent >= 100
-                                  ? "목표를 달성했어요. 꾸준히 관리해 주세요."
-                                  : `${format(m.target! - v!)} ${m.unit} 더 준비해 보세요.`}
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    })}
-                    <button
-                      className="button full"
-                      onClick={() => changePage("analysis")}
-                    >
-                      역량 자세히 보기
-                    </button>
-                  </div>,
-                )}
-              </div>
-            </>
-          )}
-          {page === "career" && (
-            <>
-              {panel(
-                "기본 인적사항",
-                "가상 정보만 입력해 주세요.",
-                <ProfileForm
-                  profile={state.career.profile}
-                  onSave={async (p) =>
-                    save({ ...state, career: { ...state.career, profile: p } })
-                  }
-                />,
-              )}
-              {panel(
-                "나의 커리어 기록",
-                "경험마다 필요한 정보를 다르게 기록할 수 있어요.",
-                <>
-                  <div className="record-tools">
-                    <label className="search-field">
-                      <Search size={17} />
-                      <input
-                        aria-label="기록 검색"
-                        placeholder="활동명 또는 기관 검색"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                      />
-                    </label>
-                    <select
-                      aria-label="활동 종류 필터"
-                      value={category}
-                      onChange={(e) => setCategory(e.target.value)}
-                    >
-                      <option value="all">모든 활동</option>
-                      {Object.entries(categories).map(([k, c]) => (
-                        <option key={k} value={k}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  {details({ ...state.career, entries: filtered })}
-                  <div className="confirmed">
-                    <h3>이력이 없는 항목 확인</h3>
-                    <p>
-                      아직 입력하지 않은 것과 실제 경험이 없는 것을 구분합니다.
-                      해당하는 항목에만 체크하세요.
-                    </p>
-                    <div>
-                      {Object.entries(categories).map(([key, c]) => (
-                        <label className="check" key={key}>
-                          <input
-                            type="checkbox"
-                            checked={state.career.confirmed.includes(
-                              key as Category,
-                            )}
-                            onChange={async (e) => {
-                              const checked = e.target.checked;
-                              try {
-                                await save({
-                                  ...state,
-                                  career: {
-                                    ...state.career,
-                                    confirmed: checked
-                                      ? [
-                                          ...state.career.confirmed,
-                                          key as Category,
-                                        ]
-                                      : state.career.confirmed.filter(
-                                          (x) => x !== key,
-                                        ),
-                                  },
-                                });
-                              } catch (err) {
-                                setError((err as Error).message);
-                              }
-                            }}
-                          />
-                          {c.label} 입력 확인 완료
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                </>,
-              )}
-            </>
-          )}
-          {page === "timeline" && (
-            <>
-              {timeline}
-              {panel(
-                "상세 활동 이력",
-                "기간 막대는 실제 날짜 비율로 표시됩니다. 공모전·수상·교육 이력은 활동 영역에 함께 표시됩니다.",
-                details(),
-              )}
-            </>
-          )}
-          {page === "analysis" && (
-            <>
-              {summary}
+              <CareerCards career={state.career} onSelect={setDetail} onMore={(title,entries)=>setCardGroup({title,entries})}/>
               {comparison}
-              {panel(
-                "계산 방식 안내",
-                "입력 데이터와 기준을 함께 확인하세요.",
-                <div className="prose">
-                  <p>
-                    달성률 = 실제 수치 ÷ 비교 기준 × 100. 100%를 넘는 값도
-                    제한하지 않습니다.
-                  </p>
-                  <p>
-                    외국어는 기본적으로 TOEIC 최고 점수를 사용합니다. 다른
-                    시험은 교수자가 별도 평가 항목과 필터를 설정할 수 있습니다.
-                  </p>
-                  <p>
-                    해외 경험은 중복 날짜를 제거한 체류 일수를 월 단위로
-                    환산합니다. 학점은 대학별 입력 학점을 4.5 만점으로 환산한
-                    단순 평균이며, 현재 가상 데이터 검증용 집계 규칙입니다.
-                  </p>
-                </div>,
-              )}
+              {remote&&<details className="change-history-access"><summary>변경 이력</summary><ChangeHistory key={state.revision} backend={remote.backend} owner={remote.workspace.userId}/></details>}
+
             </>
           )}
           {page === "submissions" &&
@@ -772,36 +514,8 @@ export default function App({
             ) : (
               <>
                 {panel(
-                  "교수자에게 현재 이력 제출",
-                  "전체 이력을 확인하고 공개에 동의한 뒤 제출하세요.",
-                  <div className="submit-intro">
-                    <div>
-                      <h3>작성 중인 이력은 나에게만 보입니다.</h3>
-                      <p>
-                        제출하면 현재의 모든 커리어 정보와 평가 기준을 함께
-                        보관합니다.
-                        <br />
-                        이후 이력을 수정해도 다시 제출하기 전까지 기존 제출본은
-                        바뀌지 않습니다.
-                      </p>
-                    </div>
-                    <button
-                      className="button primary"
-                      onClick={() => {
-                        setConsent(false);
-                        setSubmitError("");
-                        setRequestId(crypto.randomUUID());
-                        setSubmitOpen(true);
-                      }}
-                    >
-                      <Send size={17} />
-                      현재 이력 제출
-                    </button>
-                  </div>,
-                )}
-                {panel(
-                  "제출 및 학기별 성장 기록",
-                  `${state.submissions.length}개의 제출본 · 이전 기록은 덮어쓰지 않습니다.`,
+                  "이전에 제출한 기록",
+                  "",
                   state.submissions.length ? (
                     <div>
                       {state.submissions.map((s) => (
@@ -828,7 +542,10 @@ export default function App({
                     <div className="empty">
                       <Send size={28} />
                       <h3>아직 제출한 기록이 없어요.</h3>
-                      <p>첫 제출로 학기별 성장 기록을 시작해 보세요.</p>
+                      <p>
+                        이전 제출본이 있을 때만 표시됩니다. 이제는 저장한 기록을
+                        교수자가 바로 확인합니다.
+                      </p>
                     </div>
                   ),
                 )}
@@ -884,22 +601,32 @@ export default function App({
                           </tbody>
                         </table>
                       )}
-                      <p className="small muted">
-                        각 제출 당시의 집계 방식과 단위를 사용합니다. 기준이나
-                        집계 방식이 달라진 항목은 단순 증감으로 해석하지 마세요.
-                      </p>
                     </>,
                   )}
               </>
             ))}
-          {page === "teacher" &&
+          {page === "teacher" && (role === "teacher" || role === "admin") && (
+            <CurrentStudents
+              backend={remote?.backend}
+              criteria={state.criteria}
+              demo={[
+                {
+                  owner_id: "demo-student",
+                  career: state.career,
+                  revision: state.revision,
+                  updated_at: "",
+                },
+              ]}
+            />
+          )}
+          {page === "archives" &&
             (view ? (
               versionView
             ) : (
               <>
                 {panel(
-                  "제출 학생 현황",
-                  "현재 체험 환경의 제출본만 표시됩니다. 미제출 작성본은 이 목록에 포함하지 않습니다.",
+                  "이전 제출 학생 현황",
+                  "",
                   <>
                     <div className="record-tools">
                       <label className="search-field">
@@ -995,10 +722,6 @@ export default function App({
                       <div className="empty">
                         <Users size={30} />
                         <h3>아직 제출한 학생이 없습니다.</h3>
-                        <p>
-                          학생 화면에서 이력을 제출하면 이곳에서 확인할 수
-                          있습니다.
-                        </p>
                       </div>
                     )}
                   </>,
@@ -1053,7 +776,7 @@ export default function App({
           {page === "criteria" &&
             panel(
               "평가 항목과 비교 기준",
-              "전 학년 공통 목표 · 저장 시 새 버전 생성 · 과거 제출본은 당시 기준 유지",
+              "",
               <CriteriaForm
                 key={state.criteria.version}
                 criteria={state.criteria}
@@ -1066,8 +789,9 @@ export default function App({
           {page === "guide" &&
             panel(
               "커리어노트 이용 안내",
-              "현재 버전은 가상 데이터로 화면과 흐름을 검증하는 환경입니다.",
+              "새 기록과 기존 수정을 구분하고 저장하세요. 별도 제출은 필요하지 않습니다.",
               <div className="prose">
+                <UsageGuide />
                 <h3>학생</h3>
                 <ol>
                   {remote && (
@@ -1077,14 +801,17 @@ export default function App({
                     </li>
                   )}
                   <li>
-                    커리어 기록 → 기본 인적사항에서 이름·학번·학과·학년 등을
+                    기록 입력·수정 → 기본 정보에서 이름·학번·학과·학년 등을
                     입력하고 저장합니다.
                   </li>
                   <li>
-                    기록 추가에서 자격증·어학·봉사·학력 등 종류를 고른 뒤
+                    새 기록 쓰기에서 자격증·어학·봉사·학력 등 종류를 고른 뒤
                     활동명·기관·날짜·점수 등을 입력하고 저장합니다.
                   </li>
-                  <li>타임라인과 역량 비교에서 입력 결과를 확인합니다.</li>
+                  <li>
+                    커리어 흐름과 대시보드의 취업 준비 현황에서 입력 결과를
+                    확인합니다.
+                  </li>
                   {remote && (
                     <li>
                       저장 성공을 확인한 기록은 서버에 보관됩니다.
@@ -1094,33 +821,36 @@ export default function App({
                     </li>
                   )}
                   <li>
-                    제출 및 성장 기록에서 전체 공개에 동의하고 제출합니다.
+                    새로운 시험 결과는 새 기록으로 추가하세요. 시험·활동 날짜를
+                    기준으로 성장 과정이 남습니다.
                   </li>
                   <li>
-                    이후 내용을 수정했다면 재제출해야 교수자에게 반영됩니다.
+                    잘못 입력한 값은 기존 기록 수정에서 고치세요. 저장 성공한
+                    내용부터 같은 학과 교수자에게 보입니다.
                   </li>
                 </ol>
                 <h3>교수자</h3>
                 <p>
                   {remote
-                    ? "교수자 계정으로 로그인하면 소속 학과의 제출된 이력과 당시 평가 기준을 열람하고, 평가 항목·목표·확보한 합격자 평균을 설정할 수 있습니다."
-                    : "상단 체험 역할에서 교수자 화면으로 전환하세요. 제출된 이력과 과거 평가 기준을 열람하고, 평가 항목·목표·확보한 합격자 평균을 설정할 수 있습니다."}
+                    ? "교수자 계정으로 로그인하면 소속 학과의 최신 저장 기록을 열람하고, 평가 항목·목표·확보한 합격자 평균을 설정할 수 있습니다."
+                    : "상단 체험 역할에서 교수자 화면으로 전환하세요. 이 브라우저에 저장한 학생 기록을 열람하고, 평가 항목·목표·확보한 합격자 평균을 설정할 수 있습니다."}
                 </p>
                 <h3>현재 저장 범위</h3>
                 <p>
                   {remote
                     ? "저장 버튼으로 확인된 기록은 서버에 보관됩니다. 다른 기기에서 같은 계정으로 로그인하면 다시 불러올 수 있습니다. 제출본은 제출 당시 이력과 기준을 보관합니다."
-                    : "데이터는 이 기기의 브라우저 저장소에만 보관됩니다. 서버 로그인·다른 기기 동기화·실제 사용자 간 권한 분리는 아직 연결되지 않았습니다. 브라우저 데이터를 지우면 체험 기록도 삭제됩니다."}
+                    : "로그인 없이 작성한 기록은 이 브라우저에만 보관됩니다. 같은 계정으로 다른 기기에서 이어서 사용하려면 로그인하세요. 브라우저 데이터를 지우면 둘러보기 기록도 삭제됩니다."}
                 </p>
                 <h3>파일 출력</h3>
                 <p>
                   내보내기에서 PDF 인쇄용 문서, 편집 가능한 Word, Excel을 만들
-                  수 있습니다. 교수자 Excel은 제출본만 포함합니다.
+                  수 있습니다. 학생 현황에서는 최신 기록을, 이전 제출 기록에서는
+                  과거 제출본을 내보냅니다.
                 </p>
                 {!remote && (
                   <button className="button" onClick={() => setResetOpen(true)}>
                     <RotateCcw size={16} />
-                    가상 데이터 초기화
+                    둘러보기 기록 초기화
                   </button>
                 )}
               </div>,
@@ -1130,7 +860,7 @@ export default function App({
               커리어노트{" "}
               <span className="muted">· 항공서비스학과 커리어 관리</span>
             </span>
-            <span>오늘의 기록, 내일의 가능성 · v0.5.0</span>
+            <span>v0.6.0</span>
           </footer>
         </main>
       </div>
@@ -1168,20 +898,20 @@ export default function App({
           }
         />
       )}
-      {role === "student" && (
-        <BulkEntry
-          open={bulkOpen}
-          existing={state.career.entries}
+      {role === "student" && bulkOpen && (
+        <CareerEditor
+          career={state.career}
+          shared={!!remote}
           onClose={() => setBulkOpen(false)}
-          onSave={async (rows) => {
-            const next = appendBulk(state, rows);
-            await save(next);
+          onSave={async (career) => {
+            await save({ ...state, career });
             notify(
-              `${next.career.entries.length - state.career.entries.length}건의 커리어 기록을 저장했습니다.`,
+              `기본 정보와 커리어 기록 ${career.entries.length}건을 전체 저장했습니다.`,
             );
           }}
         />
       )}
+      {cardGroup&&<Modal title={cardGroup.title} onClose={()=>setCardGroup(null)}><div className="detail">{details({...state.career,entries:cardGroup.entries})}</div></Modal>}
       {detail && (
         <Modal title="커리어 상세 정보" onClose={() => setDetail(null)}>
           <div className="detail">
@@ -1220,93 +950,53 @@ export default function App({
           </div>
         </Modal>
       )}
-      {submitOpen && (
-        <Modal title="현재 이력 제출" onClose={() => setSubmitOpen(false)}>
-          <div className="submit-dialog">
-            {submitError && (
-              <p className="error" role="alert">
-                {submitError}
-              </p>
-            )}
-            <p>
-              기본 인적사항을 포함한{" "}
-              <strong>전체 {state.career.entries.length}개 이력</strong>을
-              교수자에게 공개합니다. 선택 공개는 제공하지 않습니다.
-            </p>
-            <label>
-              제출 학기
-              <select
-                value={semester}
-                onChange={(e) => setSemester(e.target.value)}
-              >
-                {[2024, 2025, 2026, 2027].flatMap((y) =>
-                  [1, 2].map((s) => (
-                    <option key={`${y}-${s}`} value={`${y}-${s}`}>
-                      {y}학년도 {s}학기
-                    </option>
-                  )),
-                )}
-              </select>
-            </label>
-            <label className="check consent">
-              <input
-                type="checkbox"
-                checked={consent}
-                onChange={(e) => setConsent(e.target.checked)}
-              />
-              전체 커리어 정보의 교수자 공개에 동의합니다.
-            </label>
-            <p className="small muted">
-              재제출 시 새로운 제출본을 만들며, 기존 제출본은 보관합니다. 현재는
-              가상 데이터 체험입니다.
-            </p>
-            <button
-              className="button primary full"
-              disabled={!consent || busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  if (remote)
-                    setState(
-                      await remote.backend.submit(
-                        state,
-                        semester,
-                        consent,
-                        requestId,
-                      ),
-                    );
-                  else await save(submit(state, semester, consent, requestId));
-                  setSubmitOpen(false);
-                  notify("새 제출본을 보관했습니다.");
-                } catch (err) {
-                  setSubmitError((err as Error).message);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {busy ? "제출 중" : "동의하고 제출"}
-            </button>
-          </div>
-        </Modal>
-      )}
       {exportOpen && (
         <Modal
           title="커리어 문서 내보내기"
           onClose={() => setExportOpen(false)}
         >
           <div className="export-options">
+            <button
+              className="export-option"
+              onClick={() =>
+                download(
+                  new Blob([personalCsv(selectedCareer)], {
+                    type: "text/csv;charset=utf-8",
+                  }),
+                  "커리어노트_개인기록.csv",
+                )
+              }
+            >
+              개인 기록 CSV 다운로드
+            </button>
+            {role === "student" && (
+              <button
+                className="export-option"
+                onClick={() =>
+                  download(
+                    new Blob(
+                      [
+                        JSON.stringify(
+                          { exportedAt: new Date().toISOString(), ...state },
+                          null,
+                          2,
+                        ),
+                      ],
+                      { type: "application/json" },
+                    ),
+                    "커리어노트_전체기록.json",
+                  )
+                }
+              >
+                전체 데이터 다운로드 (프로필·기록·평가 기준·과거 제출본)
+              </button>
+            )}
             {exportError && (
               <p className="error" role="alert">
                 {exportError}
               </p>
             )}
-            <p>
-              {view
-                ? "선택한 제출본과 당시 평가 기준"
-                : "현재 작성 중인 개인 이력과 현재 평가 기준"}
-              으로 생성합니다.
-            </p>
+
             <button
               className="export-option"
               onClick={() => {
@@ -1317,7 +1007,6 @@ export default function App({
               <FileText />
               <span>
                 <strong>PDF · 인쇄용 문서</strong>
-                <small>인쇄 창에서 ‘PDF로 저장’ 선택 · 그래프 포함</small>
               </span>
               <ChevronRight />
             </button>
@@ -1329,7 +1018,6 @@ export default function App({
               <FileText />
               <span>
                 <strong>Word 문서 (.docx)</strong>
-                <small>편집 가능한 이력과 상세 활동 정보</small>
               </span>
               <ChevronRight />
             </button>
@@ -1341,7 +1029,6 @@ export default function App({
               <FileText />
               <span>
                 <strong>Excel 데이터 (.xlsx)</strong>
-                <small>기본 정보 · 전체 활동 · 역량 수치</small>
               </span>
               <ChevronRight />
             </button>
@@ -1349,14 +1036,14 @@ export default function App({
         </Modal>
       )}
       {resetOpen && (
-        <Modal title="가상 데이터 초기화" onClose={() => setResetOpen(false)}>
+        <Modal title="둘러보기 기록 초기화" onClose={() => setResetOpen(false)}>
           <div className="detail">
             <p>
-              이 브라우저에서 작성한 가상 이력과 제출본을 모두 삭제하고 예시
-              데이터로 되돌립니다.
+              이 브라우저의 둘러보기에서 작성한 이력과 제출본을 모두 삭제하고
+              예시 데이터로 되돌립니다.
             </p>
             <button className="button danger" onClick={resetDemo}>
-              가상 데이터 삭제 및 초기화
+              둘러보기 기록 삭제 및 초기화
             </button>
           </div>
         </Modal>
@@ -1370,7 +1057,7 @@ export default function App({
       <div className="print-document">
         <h1>{selectedCareer.profile.name} · 커리어 요약</h1>
         <p>
-          가상 데이터 | {selectedCareer.profile.studentId} |{" "}
+          {selectedCareer.profile.studentId} |{" "}
           {selectedCareer.profile.department} |{" "}
           {view ? view.semester + " 제출본" : "개인 작성본"}
         </p>

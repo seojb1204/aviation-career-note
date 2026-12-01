@@ -86,12 +86,19 @@ test("서버 연결: 신규 계정만 서버에 학생 등록을 요청하고 �
   await f.backend.load();
   assert.equal(f.rpcCalls.length, 1);
 });
-test("서버 연결: 교수자 로딩은 학생 작성본을 요청하지 않음", async () => {
+test("서버 연결: 초기 로딩은 학생 작성본 직접 조회 대신 별도 최신 기록 API를 사용", async () => {
   const f = fake("teacher");
   const w = await f.backend.load();
   assert.equal(w.role, "teacher");
   assert.equal(w.state.career.entries.length, 0);
   assert.ok(!f.calls.some((c) => c.table === "career_drafts"));
+  await f.backend.listCurrentStudents("cursor");
+  assert.deepEqual(f.rpcCalls[0], {
+    name: "career_list_current_students",
+    payload: { p_after: "cursor" },
+  });
+  f.setFailure();
+  await assert.rejects(() => f.backend.listCurrentStudents(), /서버 요청/);
 });
 test("서버 연결: 관리자는 초안을 요청하지 않고 교수자 기준 저장 경로 사용", async () => {
   const f = fake("admin");

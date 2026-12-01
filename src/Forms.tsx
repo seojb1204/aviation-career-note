@@ -84,6 +84,8 @@ export function EntryForm({
     event.preventDefault();
     const normalized = {
       ...e,
+      // Persist the same default that the grade-scale selector displays.
+      scale: e.category === "education" ? (e.scale ?? 4.5) : e.scale,
       title: e.title.trim(),
       organization: e.organization.trim(),
       end: point ? "" : e.end,
@@ -267,7 +269,7 @@ export function EntryForm({
               maxLength={2000}
               value={e.description}
               onChange={(event) => update("description", event.target.value)}
-              placeholder="담당 역할, 배운 점, 주요 성과를 기록해 보세요."
+              placeholder="예: 안내 담당으로 방문객 30명을 응대했고, 상황별 설명 방법을 배웠습니다."
             />
           </label>
         </div>
@@ -544,13 +546,6 @@ export function CriteriaForm({
         </button>
       </div>
       <p role="status">{msg}</p>
-      <p className="small muted">
-        평균 학점은 입력된 대학별 평균 학점을 4.5 만점으로 환산한 단순
-        평균입니다. 학점 가중 평균은 이수 학점 정보가 필요한 후속 정책입니다.
-        해외 기간은 중복 날짜를 한 번만 계산하며 1개월 = 365.25 ÷ 12일로
-        환산합니다. 서로 다른 어학시험 성적은 합산하지 않도록 세부 구분 필터를
-        지정하세요.
-      </p>
     </form>
   );
 }

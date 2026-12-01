@@ -48,7 +48,6 @@ export async function createWord(career: Career, criteria: Criteria) {
               text: "커리어노트 · 커리어 기록",
               heading: HeadingLevel.TITLE,
             }),
-            paragraph("가상 데이터 검증용 문서"),
             paragraph(
               `${career.profile.name} | ${career.profile.studentId} | ${career.profile.department} | ${career.profile.grade}학년`,
             ),
@@ -91,6 +90,8 @@ export async function createExcel(
     semester?: string;
     submittedAt?: string;
     id?: string;
+    currentOwnerId?: string;
+    updatedAt?: string;
   }[],
 ) {
   const { default: ExcelJS } = await import("exceljs");
@@ -120,6 +121,7 @@ export async function createExcel(
     "학기",
     "제출 시각",
     "자료 구분",
+    "마지막 저장 시각",
   ]);
   const entries = sheet("전체 활동", [
     "제출 ID",
@@ -153,7 +155,7 @@ export async function createExcel(
   ]);
   for (const item of items) {
     const { career: c, criteria: k } = item;
-    const id = item.id || "개인 작성본";
+    const id = item.id || item.currentOwnerId || "개인 작성본";
     profiles.addRow([
       id,
       c.profile.name,
@@ -164,7 +166,12 @@ export async function createExcel(
       c.profile.phone,
       item.semester || "",
       item.submittedAt || "",
-      "가상 데이터",
+      item.id
+        ? "제출본"
+        : item.currentOwnerId
+          ? "최신 저장 기록"
+          : "개인 작성본",
+      item.updatedAt || "",
     ]);
     for (const e of c.entries)
       entries.addRow([

@@ -1,0 +1,25 @@
+[Unit]
+Description=Career Note API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=career-note
+Group=career-note
+WorkingDirectory=/opt/career-note/current
+EnvironmentFile=/etc/career-note.env
+ExecStart=/opt/career-note/venv/bin/uvicorn server.app:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-access-log
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+UMask=0077
+MemoryMax=450M
+
+[Install]
+WantedBy=multi-user.target

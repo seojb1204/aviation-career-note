@@ -2,6 +2,7 @@ import React, { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 const AccountGate = lazy(() => import("./AccountGate"));
+const HttpAccountGate = lazy(() => import('./HttpAccountGate'));
 const hasServerConfig = Boolean(
   import.meta.env.VITE_SUPABASE_URL ||
     import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
@@ -39,7 +40,7 @@ createRoot(document.getElementById("root")!).render(
           </main>
         }
       >
-        {hasServerConfig ? <AccountGate /> : <App />}
+        {import.meta.env.VITE_API_MODE === 'http' ? <HttpAccountGate /> : hasServerConfig ? <AccountGate /> : <App />}
       </Suspense>
     </Boundary>
   </React.StrictMode>,

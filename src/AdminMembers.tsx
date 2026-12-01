@@ -75,11 +75,6 @@ export default function AdminMembers({
   );
   return (
     <section className="admin-members">
-      <p>
-        같은 학과의 학생·교수자 계정을 관리합니다. 사용 중지는 서버 접근을
-        차단하며 기록을 삭제하지 않습니다. 학생의 미제출 기록은 관리자도 볼 수
-        없습니다.
-      </p>
       <div className="admin-toolbar">
         <label>
           불러온 계정에서 이메일 검색
@@ -110,9 +105,7 @@ export default function AdminMembers({
         </p>
       )}
       <p className="muted" role="status">
-        {loading
-          ? "계정을 불러오는 중…"
-          : `불러온 계정 ${members.length}개 · 표시 ${visible.length}개`}
+        {loading ? "계정을 불러오는 중…" : ""}
       </p>
       <div className="admin-list">
         {visible.map((m) => {
@@ -215,8 +208,8 @@ export default function AdminMembers({
               {!pending.change.active
                 ? "이 계정의 서버 접근이 차단됩니다. 기록은 보존되며 다시 사용 허용으로 바꿀 수 있습니다."
                 : pending.change.role === "teacher"
-                  ? "교수자는 같은 학과의 제출본을 조회하고 평가 기준을 관리할 수 있습니다."
-                  : "학생은 본인의 기록을 작성하고 제출할 수 있습니다."}
+                  ? "교수자는 같은 학과의 최신 저장 기록과 과거 제출본을 조회하고 평가 기준을 관리할 수 있습니다."
+                  : "학생은 본인의 기록을 작성하고 저장할 수 있습니다."}
             </p>
             {error && (
               <p role="alert" className="error">

@@ -1,0 +1,55 @@
+import os
+os.environ.setdefault('SESSION_SECRET','test-secret-for-local-tests-only-32-chars')
+from contextlib import contextmanager
+from fastapi.testclient import TestClient
+from server import app as module
+
+client=TestClient(module.app,base_url='https://career-note.freeddns.org')
+
+def test_missing_google_config_returns_to_login(monkeypatch):
+    monkeypatch.delenv('GOOGLE_CLIENT_SECRET',raising=False)
+    response=client.get('/auth/google',follow_redirects=False)
+    assert response.status_code==303
+    assert response.headers['location']=='/?login_error=not_ready'
+
+def test_health_does_not_connect_to_database(monkeypatch):
+    def fail(): raise AssertionError('unexpected database')
+    monkeypatch.setattr(module,'connection',fail)
+    response=client.get('/api/health')
+    assert response.status_code==200
+    assert response.headers['cache-control']=='no-store'
+
+def test_cross_origin_write_rejected_before_database():
+    for origin in (None,'https://attacker.example','null'):
+        headers={'origin':origin} if origin else {}
+        assert client.post('/api/save',json={},headers=headers).status_code==403
+
+def test_non_json_rejected():
+    assert client.post('/api/save',content='x',headers={'Origin':module.ORIGIN,'Content-Type':'text/plain'}).status_code==415
+
+def test_missing_session_cannot_choose_identity(monkeypatch):
+    def fake(): raise AssertionError('Anonymous landing must not wake database')
+    monkeypatch.setattr(module,'connection',fake)
+    response=client.get('/api/workspace?userId=admin',headers={'X-User-Id':'admin'})
+    assert response.status_code==401
+
+def test_session_cookie_is_not_a_user_identifier():
+    class Conn:
+        def execute(self,query,params):
+            assert 'expires_at>now()' in query
+            assert params[0] != 'student-id'
+            return self
+        def fetchone(self): return None
+    class Request: cookies={module.COOKIE:'student-id'}
+    import pytest
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException) as failure: module.identity(Conn(),Request())
+    assert failure.value.status_code==401
+
+def test_failed_oauth_has_no_session(monkeypatch):
+    async def fail(request): raise ValueError('invalid state or token')
+    monkeypatch.setattr(module.oauth.google,'authorize_access_token',fail)
+    response=client.get('/auth/google/callback?code=bad&state=bad',follow_redirects=False)
+    assert response.status_code==303
+    assert response.headers['location']=='/?login_error=google'
+    assert module.COOKIE not in response.cookies

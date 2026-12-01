@@ -37,3 +37,21 @@ test("실제 DOCX 파일 생성", async () => {
     Buffer.from(await b.arrayBuffer()),
   );
 });
+test("최신 기록 Excel: 학생별 식별자·자료 구분·저장 시각을 보존하고 제출본으로 표시하지 않음", async () => {
+  const s = seed();
+  const blob = await createExcel(
+    ["student-a", "student-b"].map((currentOwnerId) => ({
+      career: s.career,
+      criteria: s.criteria,
+      currentOwnerId,
+      updatedAt: "2026-11-30T00:00:00Z",
+    })),
+  );
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(Buffer.from(await blob.arrayBuffer()) as any);
+  const sheet = workbook.getWorksheet("기본 정보")!;
+  assert.equal(sheet.getRow(2).getCell(1).value, "student-a");
+  assert.equal(sheet.getRow(3).getCell(1).value, "student-b");
+  assert.equal(sheet.getRow(2).getCell(10).value, "최신 저장 기록");
+  assert.equal(sheet.getRow(2).getCell(11).value, "2026-11-30T00:00:00Z");
+});
