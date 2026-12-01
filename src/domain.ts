@@ -215,11 +215,11 @@ export function actual(
   career: Career,
   m: Metric,
   asOf = career.asOf || today(),
-): number | null {
+): number {
   const rows = career.entries.filter(
     (e) => e.category === m.source && (!m.subtype || e.subtype === m.subtype),
   );
-  if (!rows.length) return career.confirmed.includes(m.source) ? 0 : null;
+  if (!rows.length) return 0;
   if (m.aggregation === "count") return rows.length;
   if (m.aggregation === "months") {
     // Union of inclusive day intervals: overlapping stays are not counted twice.
@@ -239,11 +239,10 @@ export function actual(
     return Math.round((total / 86400000 / (365.25 / 12)) * 10) / 10;
   }
   const values = rows
-    .filter((e) => e.value !== null)
     .map((e) =>
-      m.id === "gpa" ? (e.value! * 4.5) / (e.scale || 4.5) : e.value!,
+      m.id === "gpa" ? ((e.value ?? 0) * 4.5) / (e.scale || 4.5) : (e.value ?? 0),
     );
-  if (!values.length) return null;
+  if (!values.length) return 0;
   if (m.aggregation === "max") return Math.max(...values);
   const sum = values.reduce((a, b) => a + b, 0);
   return (
@@ -258,9 +257,8 @@ export function achievement(
 ): { percent: number | null; status: string } {
   if (target === null) return { percent: null, status: "기준 미등록" };
   if (target === 0) return { percent: null, status: "기준 0 · 계산 불가" };
-  if (value === null) return { percent: null, status: "학생 미입력" };
   return {
-    percent: Math.round((value / target) * 1000) / 10,
+    percent: Math.round(((value ?? 0) / target) * 1000) / 10,
     status: "계산 완료",
   };
 }
@@ -323,7 +321,11 @@ export function timelineLayout(entries: Entry[], asOf = today()) {
     })),
   };
 }
+// Legacy nulls remain in archived snapshots; numeric presentation uses the current zero policy.
+export const entryValue = (e: Entry): number | null =>
+  ["education", "language", "volunteer", "training"].includes(e.category) &&
+  !(e.category === "education" && e.subtype === "고등학교") ? (e.value ?? 0) : e.value;
 export const format = (n: number | null) =>
   n === null
-    ? "미입력"
+    ? "0"
     : new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 }).format(n);

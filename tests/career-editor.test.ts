@@ -120,7 +120,7 @@ test("통합 학점 기본 4.5·0·빈칸, 100건 이상의 기존 기록, 빈 �
   assert.equal(
     reviewCareer(base, base.profile, [{ ...row, value: "" }], []).career
       .entries[0].value,
-    null,
+    0,
   );
   assert.equal(
     reviewCareer(base, base.profile, [newCareerRow("education")], []).career

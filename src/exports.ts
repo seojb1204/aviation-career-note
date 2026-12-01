@@ -1,3 +1,4 @@
+import { entryValue } from "./domain";
 import {
   actual,
   achievement,
@@ -72,7 +73,7 @@ export async function createWord(career: Career, criteria: Criteria) {
                 .flatMap((e) => [
                   paragraph(`${e.title} | ${e.organization}`),
                   paragraph(
-                    `${e.start}${categories[e.category].point ? "" : ` ~ ${e.ongoing ? career.asOf || "현재" : e.end}`} ${e.value === null ? "" : `· 수치 ${e.value}${e.scale ? ` / ${e.scale}` : ""}`} ${e.subtype}`,
+                    `${e.start}${categories[e.category].point ? "" : ` ~ ${e.ongoing ? career.asOf || "현재" : e.end}`} ${entryValue(e) === null ? "" : `· 수치 ${entryValue(e)}${e.scale ? ` / ${e.scale}` : ""}`} ${e.subtype}`,
                   ),
                   paragraph(e.description),
                 ]),
@@ -183,7 +184,7 @@ export async function createExcel(
         e.start,
         e.end,
         e.ongoing ? "예" : "아니오",
-        e.value,
+        entryValue(e),
         e.scale,
         e.subtype,
         e.description,

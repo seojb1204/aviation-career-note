@@ -408,7 +408,7 @@ export default function BulkEntry({
                                 onChange={(e) =>
                                   update(r.id, { value: e.target.value })
                                 }
-                                placeholder="미입력은 빈칸"
+                                placeholder="0"
                               />
                             </label>
                           )}

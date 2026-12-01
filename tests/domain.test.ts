@@ -26,16 +26,16 @@ const entry = (overrides: Partial<Entry> = {}): Entry => ({
 });
 test("요구: 100%를 초과하는 실제 달성률을 보존", () =>
   assert.equal(achievement(4.2, 4).percent, 105));
-test("요구: 미입력, 실제 0, 기준 없음, 기준 0 구분", () => {
-  assert.equal(achievement(null, 10).status, "학생 미입력");
+test("승인된 정책: 미입력은 0, 비교 기준 없음과 기준 0은 계산 불가", () => {
+  assert.equal(achievement(null, 10).percent, 0);
   assert.equal(achievement(0, 10).percent, 0);
   assert.equal(achievement(10, null).status, "기준 미등록");
   assert.equal(achievement(10, 0).status, "기준 0 · 계산 불가");
 });
-test("요구: 이력 미입력은 0으로 위장하지 않음", () => {
+test("승인된 정책: 이력 미입력과 경험 없음 모두 0", () => {
   const c = seed().career;
   c.entries = [];
-  assert.equal(actual(c, defaultMetrics[2]), null);
+  assert.equal(actual(c, defaultMetrics[2]), 0);
   c.confirmed = ["certificate"];
   assert.equal(actual(c, defaultMetrics[2]), 0);
 });

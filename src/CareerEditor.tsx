@@ -749,22 +749,6 @@ export default function CareerEditor({
                       </table>
                     </div>
                   )}
-                  {!items.length && (
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={confirmed.includes(key as Category)}
-                        onChange={(e) =>
-                          setConfirmed(
-                            e.target.checked
-                              ? [...confirmed, key as Category]
-                              : confirmed.filter((c) => c !== key),
-                          )
-                        }
-                      />
-                      {category.label} 경험 없음
-                    </label>
-                  )}
                 </section>
               );
             })}

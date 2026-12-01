@@ -79,6 +79,7 @@ export function Radar({
           )}
           {complete && (
             <polygon
+              data-testid="student-radar-area"
               points={data
                 .map((d, i) =>
                   xy(i, visiblePercent(d.result.percent!)).join(","),
@@ -89,6 +90,13 @@ export function Radar({
               strokeWidth="2.5"
             />
           )}
+          {!complete && data.map((d, i) => {
+            const next = data[(i + 1) % n];
+            if (d.result.percent === null || next.result.percent === null) return null;
+            const [x1, y1] = xy(i, visiblePercent(d.result.percent));
+            const [x2, y2] = xy((i + 1) % n, visiblePercent(next.result.percent));
+            return <line key={d.m.id} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#3976ce" strokeWidth="2.5" />;
+          })}
           {data.map(
             (d, i) =>
               d.result.percent !== null && (
@@ -132,7 +140,7 @@ export function Radar({
                   {m.name}
                   <small>{m.unit}</small>
                 </th>
-                <td>{value === null ? "학생 미입력" : format(value)}</td>
+                <td>{format(value)}</td>
                 <td>{m[mode] === null ? "기준 미등록" : format(m[mode])}</td>
                 <td>
                   {result.percent === null ? (

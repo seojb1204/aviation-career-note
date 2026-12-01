@@ -1,3 +1,4 @@
+import { entryValue } from "./domain";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Maximize2, X, Minus, Plus } from "lucide-react";
 import { categories, format, today, type Career, type Entry } from "./domain";
@@ -584,11 +585,11 @@ export function Timeline({
                         </dd>
                       </div>
                     )}
-                    {selected.value !== null && (
+                    {entryValue(selected) !== null && (
                       <div>
                         <dt>수치</dt>
                         <dd>
-                          {format(selected.value)}
+                          {format(entryValue(selected))}
                           {selected.scale ? ` / ${selected.scale}` : ""}
                         </dd>
                       </div>

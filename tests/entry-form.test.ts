@@ -47,7 +47,7 @@ test("학력 입력: 종류 전환 뒤 표시된 기본 만점으로 저장하�
       assert.equal(closed, scenario.valid);
       if (scenario.valid) {
         assert.equal(saved[0].scale, Number(scenario.scale ?? 4.5));
-        assert.equal(saved[0].value, scenario.value === "" ? null : Number(scenario.value));
+        assert.equal(saved[0].value, scenario.value === "" ? 0 : Number(scenario.value));
       } else assert.match(ui.getByRole("alert").textContent || "", /만점/);
       cleanup();
     }

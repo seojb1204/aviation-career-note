@@ -4,17 +4,17 @@ import { careerAt, metricStatus, metricSummary, personalCsv } from '../src/repor
 import { emptyCareer } from '../src/backend';
 import { defaultMetrics, actual, type Career } from '../src/domain';
 const withGpa = (value: number | null): Career => ({...emptyCareer(),entries:[{id:'e',category:'education',title:'학교',organization:'',subtype:'대학교',start:'2026-03-01',end:'',ongoing:true,value,scale:4.5,description:''}]});
-test('학과 평균은 미입력 제외, 0점 포함, 분모와 상태 분리', () => {
+test('승인된 정책: 학과 평균은 미입력도 0으로 포함하고 전체 학생을 분모로 사용', () => {
  const m = defaultMetrics[0];
  const s = metricSummary([withGpa(null),withGpa(0),withGpa(4),withGpa(4.5)],m);
- assert.equal(s.total,4); assert.equal(s.registered,3); assert.equal(s.missing,1);
- assert.equal(s.average,8.5/3); assert.equal(s.achieved,2); assert.equal(s.exceeded,1);
+ assert.equal(s.total,4); assert.equal(s.registered,4); assert.equal(s.missing,0);
+ assert.equal(s.average,8.5/4); assert.equal(s.achieved,2); assert.equal(s.exceeded,1);
  assert.equal(metricStatus(withGpa(0),m),'미달성');
- assert.equal(metricStatus(withGpa(null),m),'미등록');
+ assert.equal(metricStatus(withGpa(null),m),'미달성');
 });
 test('기간 비교는 미래 활동과 현재 미보유 확인값을 과거에 적용하지 않는다', () => {
  const c = withGpa(4); c.confirmed=['certificate'];
- assert.equal(actual(careerAt(c,'2026-02-28'),defaultMetrics[0]),null);
+ assert.equal(actual(careerAt(c,'2026-02-28'),defaultMetrics[0]),0);
  assert.equal(actual(careerAt(c,'2026-03-01'),defaultMetrics[0]),4);
  assert.deepEqual(careerAt(c,'2026-02-28').confirmed,[]);
  assert.equal(c.entries.length,1);

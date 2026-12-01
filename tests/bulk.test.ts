@@ -82,7 +82,7 @@ test("일괄 입력: 목록 내부와 기존 기록의 중복 모두 거부", ()
   );
   assert.equal(reviewBulk(rows, reviewBulk(rows, []).entries).valid, false);
 });
-test("일괄 입력: 빈 행 무시, 0과 빈 수치 구별, 진행 중 기간 정규화", () => {
+test("일괄 입력: 빈 행 무시, 빈 수치는 0으로 저장, 진행 중 기간 정규화", () => {
   const rows = parseClipboard("봉사활동\t봉사\t기관\t2026-01-01\t진행 중\t0");
   const r = reviewBulk([blankBulkRow(), ...rows], []);
   assert.equal(r.valid, true);
@@ -90,7 +90,7 @@ test("일괄 입력: 빈 행 무시, 0과 빈 수치 구별, 진행 중 기간 �
   assert.equal(r.entries[0].value, 0);
   assert.equal(r.entries[0].end, "");
   rows[0].value = "";
-  assert.equal(reviewBulk(rows, []).entries[0].value, null);
+  assert.equal(reviewBulk(rows, []).entries[0].value, 0);
 });
 test("일괄 입력: 원본과 제출본은 변경하지 않고 전체 검증 성공 후에만 추가", () => {
   const state = seed();

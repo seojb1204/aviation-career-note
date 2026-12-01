@@ -33,7 +33,7 @@ test('600% 초과 달성도 그래프 100% 안에 표시하며 85% 및 원본 �
   dom.window.close();
 });
 
-test('학점 입력값 0과 미입력, 목표 기준 미등록을 구분한다', () => {
+test('학점 미입력은 0으로 표시하고 목표 기준 미등록은 유지한다', () => {
   for (const value of [3.4, 0, null]) {
     const c = structuredClone(career);
     c.entries[0].value = value;
@@ -41,8 +41,25 @@ test('학점 입력값 0과 미입력, 목표 기준 미등록을 구분한다',
     noTarget.metrics[0].target = null;
     const dom = new JSDOM(renderToStaticMarkup(React.createElement(Radar, { career: c, criteria: noTarget })));
     const cells = dom.window.document.querySelector('tbody tr')!.querySelectorAll('td');
-    assert.equal(cells[0].textContent, value === null ? '학생 미입력' : String(value));
+    assert.equal(cells[0].textContent, String(value ?? 0));
     assert.equal(cells[1].textContent, '기준 미등록');
+    dom.window.close();
+  }
+});
+
+test('0개, 1개, 2개 입력에도 모든 6축을 유지하고 0으로 연결한다', () => {
+  for (const count of [0, 1, 2]) {
+    const c = structuredClone(career);
+    c.entries = count ? [...c.entries] : [];
+    if (count === 2) c.entries.push({...career.entries[0], id:'toeic', category:'language', subtype:'TOEIC', value:800});
+    const k = {...criteria, metrics: defaultMetrics};
+    const dom = new JSDOM(renderToStaticMarkup(React.createElement(Radar, {career:c, criteria:k})));
+    const area = dom.window.document.querySelector('[data-testid="student-radar-area"]');
+    assert.ok(area);
+    assert.equal(area.getAttribute('points')!.split(' ').length, 6);
+    assert.equal(dom.window.document.querySelectorAll('circle').length, 6);
+    assert.doesNotMatch(dom.window.document.body.textContent!, /학생 미입력|NaN/);
+    assert.equal(c.entries.length, count);
     dom.window.close();
   }
 });

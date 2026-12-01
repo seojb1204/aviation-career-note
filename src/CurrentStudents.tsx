@@ -1,3 +1,4 @@
+import { entryValue } from "./domain";
 import { useEffect, useRef, useState } from "react";
 import {
   actual,
@@ -120,10 +121,10 @@ export default function CurrentStudents({
       </p>
       <p>
         {e.subtype}{" "}
-        {e.value !== null && (
+        {entryValue(e) !== null && (
           <strong>
-            {format(e.value)}
-            {e.category === "education" ? ` / ${e.scale}` : ""}
+            {format(entryValue(e))}
+            {e.category === "education" ? ` / ${e.scale || 4.5}` : ""}
           </strong>
         )}
       </p>
@@ -225,11 +226,10 @@ export default function CurrentStudents({
                 <thead>
                   <tr>
                     <th>역량</th>
-                    <th>입력 / 전체</th>
+                    <th>학생 수</th>
                     <th>평균</th>
-                    <th>미등록</th>
                     <th>미달성</th>
-                    <th>달성 / 입력</th>
+                    <th>달성 / 전체</th>
                     <th>초과 달성</th>
                   </tr>
                 </thead>
@@ -243,10 +243,9 @@ export default function CurrentStudents({
                       <tr key={m.id}>
                         <th>{m.name}</th>
                         <td>
-                          {s.registered} / {s.total}
+                          {s.total}
                         </td>
                         <td>{format(s.average)}</td>
-                        <td>{s.missing}</td>
                         <td>{s.below}</td>
                         <td>
                           {m.target === null || m.target === 0
@@ -283,7 +282,7 @@ export default function CurrentStudents({
                   onChange={(e) => setStatus(e.target.value)}
                 >
                   <option value="">전체 상태</option>
-                  {["미등록", "기준 미등록", "미달성", "달성", "초과 달성"].map(
+                  {["기준 미등록", "미달성", "달성", "초과 달성"].map(
                     (s) => (
                       <option key={s}>{s}</option>
                     ),

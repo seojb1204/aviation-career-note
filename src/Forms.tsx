@@ -101,6 +101,7 @@ export function EntryForm({
     event.preventDefault();
     const normalized = {
       ...e,
+      value: ["education", "language", "volunteer", "training"].includes(e.category) ? (e.value ?? 0) : e.value,
       // Persist the same default that the grade-scale selector displays.
       scale: e.category === "education" ? (e.scale ?? 4.5) : e.scale,
       title: e.title.trim(),
@@ -329,7 +330,7 @@ export function EntryForm({
                         : Number(event.target.value),
                     )
                   }
-                  placeholder="미입력은 빈칸, 실제 0은 0"
+                  placeholder="0"
                 />
               </label>
             )}

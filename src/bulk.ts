@@ -157,7 +157,7 @@ export function reviewBulk(rows: BulkRow[], existing: Entry[]) {
       subtype: r.subtype.trim(),
       end: point || r.ongoing ? "" : r.end,
       ongoing: !point && r.ongoing,
-      value: numeric && r.value.trim() ? Number(r.value) : null,
+      value: numeric ? Number(r.value.trim() || 0) : null,
       scale:
         category === "education" && r.scale.trim() ? Number(r.scale) : null,
     };

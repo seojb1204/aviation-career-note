@@ -1,15 +1,15 @@
+import { entryValue } from "./domain";
 import { actual, achievement, type Career, type Metric } from './domain';
 
 export function metricStatus(career: Career, metric: Metric) {
   const value = actual(career, metric);
-  if (value === null) return '미등록';
   const result = achievement(value, metric.target);
   if (result.percent === null) return '기준 미등록';
   return result.percent > 100 ? '초과 달성' : result.percent === 100 ? '달성' : '미달성';
 }
 
 export function metricSummary(careers: Career[], metric: Metric) {
-  const values = careers.map(c => actual(c, metric)).filter((v): v is number => v !== null);
+  const values = careers.map(c => actual(c, metric));
   const states = careers.map(c => metricStatus(c, metric));
   return {
     total: careers.length,
@@ -36,5 +36,5 @@ export function personalCsv(career: Career): string {
     return '"' + text.replaceAll('"', '""') + '"';
   };
   const header = ['ID', '분류', '제목', '기관', '시작일', '종료일', '진행중', '세부유형', '수치', '만점', '설명'];
-  return '\uFEFF' + [header, ...career.entries.map(e => [e.id, e.category, e.title, e.organization, e.start, e.end, e.ongoing, e.subtype, e.value, e.scale, e.description])].map(row => row.map(cell).join(',')).join('\r\n');
+  return '\uFEFF' + [header, ...career.entries.map(e => [e.id, e.category, e.title, e.organization, e.start, e.end, e.ongoing, e.subtype, entryValue(e), e.scale, e.description])].map(row => row.map(cell).join(',')).join('\r\n');
 }
