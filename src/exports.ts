@@ -13,18 +13,16 @@ export async function createWord(career: Career, criteria: Criteria) {
     Document,
     Paragraph,
     TextRun,
-    HeadingLevel,
     Packer,
     Table,
     TableRow,
     TableCell,
     WidthType,
   } = await import("docx");
-  const paragraph = (text: string) =>
-    new Paragraph({
-      children: [new TextRun({ text, font: "맑은 고딕", size: 22 })],
-      spacing: { after: 100 },
-    });
+  const paragraph = (text: string, bold = false) => new Paragraph({
+    children: [new TextRun({ text, font: "맑은 고딕", size: 18, bold, color: bold ? "263649" : "526375" })],
+    spacing: { after: 80 },
+  });
   const table = (rows: string[][]) =>
     new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
@@ -32,52 +30,52 @@ export async function createWord(career: Career, criteria: Criteria) {
         (row) =>
           new TableRow({
             children: row.map(
-              (text) => new TableCell({ children: [paragraph(text)] }),
+              (text) => new TableCell({ children: text.split("\n").map(line => paragraph(line)) }),
             ),
           }),
       ),
     });
+  const asOf = career.asOf || new Date().toISOString().slice(0, 10);
+  const highSchool = (e: Career['entries'][number]) => e.category === "education" && e.subtype === "고등학교";
+  const selected = career.entries.filter(e => !highSchool(e));
+  const groupKeys = Object.keys(categories).filter(key => selected.some(e => e.category === key));
+  const groupText = (key: string) => {
+    const entries = selected.filter(e => e.category === key);
+    return `${categories[key as keyof typeof categories].label}\n${entries.map(e => `${e.title} | ${e.organization}\n${e.start}${categories[e.category].point ? "" : ` ~ ${e.ongoing ? asOf : e.end}`} ${entryValue(e) === null ? "" : `· 수치 ${entryValue(e)}${e.scale ? ` / ${e.scale}` : ""}`} ${e.subtype}`).join("\n")}`;
+  };
+  const cardRows: string[][] = [];
+  for (let index = 0; index < groupKeys.length; index += 2) cardRows.push([groupText(groupKeys[index]), groupKeys[index + 1] ? groupText(groupKeys[index + 1]) : ""]);
+  const older = career.entries.filter(highSchool).map(e => `${e.title} | ${e.organization}\n${e.start} ~ ${e.end} ${e.subtype}`).join("\n");
+  const flow = [...career.entries].sort((a,b) => a.start.localeCompare(b.start)).slice(-9).map(e => `${e.start}${categories[e.category].point ? "" : `~${e.ongoing ? "현재" : e.end}`}   ${e.title}`);
   return Packer.toBlob(
     new Document({
       sections: [
         {
           properties: {
-            page: { margin: { top: 900, bottom: 900, left: 900, right: 900 } },
+            page: { margin: { top: 680, bottom: 680, left: 720, right: 720 } },
           },
           children: [
-            new Paragraph({
-              text: "커리어노트 · 커리어 기록",
-              heading: HeadingLevel.TITLE,
-            }),
+            paragraph(`커리어노트 · 커리어 기록 · 커리어 요약                     ${asOf}`, true),
             paragraph(
-              `${career.profile.name} | ${career.profile.studentId} | ${career.profile.department} | ${career.profile.grade}학년`,
+              `${career.profile.name || "이름 미입력"}   |   ${career.profile.studentId || "학번 미입력"}   |   ${career.profile.department}   |   ${career.profile.grade}학년`, true,
             ),
             paragraph(`${career.profile.email} ${career.profile.phone}`),
-            paragraph(`평가 기준 버전: ${criteria.version}`),
+            paragraph("커리어 흐름", true),
+            table(flow.length ? flow.map(text => [text]) : [["기록 없음"]]),
+            paragraph("고등학교 등 이전 학력 구간은 요약해서 표시합니다. 실제 날짜는 유지됩니다."),
+            paragraph("분야별 기록", true),
+            ...(cardRows.length ? [table(cardRows)] : [paragraph("아직 기록이 없습니다.")]),
+            ...(older ? [paragraph("학력"), paragraph(older)] : []),
+            new Paragraph({ text: "취업 역량 비교", pageBreakBefore: true, spacing: { after: 200 } }),
+            paragraph(`${career.profile.name || "이름 미입력"} · ${career.profile.studentId || "학번 미입력"}`),
             table([
-              ["평가 항목", "실제 수치", "목표치", "달성률"],
-              ...criteria.metrics.map((m) => [
-                m.name,
-                `${format(actual(career, m))} ${m.unit}`,
-                m.target === null ? "기준 미등록" : format(m.target),
-                achievement(actual(career, m), m.target).percent === null
-                  ? achievement(actual(career, m), m.target).status
-                  : format(achievement(actual(career, m), m.target).percent) +
-                    "%",
-              ]),
+              ["평가 항목", "내 수치", "목표치", "달성률"],
+              ...criteria.metrics.map(m => {
+                const result = achievement(actual(career, m), m.target);
+                return [m.name, `${format(actual(career, m))} ${m.unit}`, m.target === null ? "미등록" : `${format(m.target)} ${m.unit}`, result.percent === null ? result.status : `${format(result.percent)}%`];
+              }),
             ]),
-            ...Object.entries(categories).flatMap(([category, { label }]) => [
-              new Paragraph({ text: label, heading: HeadingLevel.HEADING_1 }),
-              ...career.entries
-                .filter((e) => e.category === category)
-                .flatMap((e) => [
-                  paragraph(`${e.title} | ${e.organization}`),
-                  paragraph(
-                    `${e.start}${categories[e.category].point ? "" : ` ~ ${e.ongoing ? career.asOf || "현재" : e.end}`} ${entryValue(e) === null ? "" : `· 수치 ${entryValue(e)}${e.scale ? ` / ${e.scale}` : ""}`} ${e.subtype}`,
-                  ),
-                  paragraph(e.description),
-                ]),
-            ]),
+            paragraph("달성률은 목표 대비 비율이며 합격 확률이 아닙니다."),
           ],
         },
       ],

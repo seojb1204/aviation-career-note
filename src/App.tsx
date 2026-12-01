@@ -41,6 +41,7 @@ import { loadState, persist, resetDemo } from "./storage";
 import { Timeline, Radar } from "./Charts";
 import { Modal, EntryForm, ProfileForm, CriteriaForm } from "./Forms";
 import { createWord, createExcel, download, exportSnapshots } from "./exports";
+import ResumePrint from "./ResumePrint";
 import type { Backend, Workspace, Role } from "./backend";
 import GrowthComparison from "./GrowthComparison";
 import CareerEditor from "./CareerEditor";
@@ -1150,43 +1151,7 @@ export default function App({
         </div>
       )}
       <div className="print-document">
-        <h1>{selectedCareer.profile.name} · 커리어 요약</h1>
-        <p>
-          {selectedCareer.profile.studentId} |{" "}
-          {selectedCareer.profile.department} |{" "}
-          {view ? view.semester + " 제출본" : "개인 작성본"}
-        </p>
-        <p>
-          {selectedCareer.profile.email} {selectedCareer.profile.phone}
-        </p>
-        {summary}
-        <h2>커리어 타임라인</h2>
-        <Timeline career={selectedCareer} print />
-        <h2>취업 역량 비교</h2>
-        <Radar
-          career={selectedCareer}
-          criteria={selectedCriteria}
-        />
-        <p>
-          달성률은 합격 확률이 아닙니다. 평가 기준 버전:{" "}
-          {selectedCriteria.version}
-        </p>
-        <h2>상세 활동 이력</h2>
-        {selectedCareer.entries.map((e) => (
-          <section key={e.id}>
-            <h3>
-              {categories[e.category].label} · {e.title}
-            </h3>
-            <p>
-              {e.organization} | {e.start}{" "}
-              {categories[e.category].point
-                ? ""
-                : `~ ${e.ongoing ? "현재" : e.end}`}{" "}
-              | {e.subtype} {e.value === null ? "" : format(e.value)}
-            </p>
-            <p>{e.description}</p>
-          </section>
-        ))}
+        <ResumePrint career={selectedCareer} criteria={selectedCriteria} />
       </div>
     </div>
   );

@@ -71,6 +71,7 @@ export function suggestDocumentRows(
   const isExport = lines.some((l) => l.includes("커리어노트 · 커리어 기록"));
   let started = !isExport;
   for (const [index, line] of lines.entries()) {
+    if (isExport && line === "취업 역량 비교") break;
     const section = heading(line);
     // The exported document also names categories in its assessment summary.
     // Actual records begin with a category followed by a title | organization.
