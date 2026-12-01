@@ -124,7 +124,6 @@ export default function App({
   const [detail, setDetail] = useState<Entry | null>(null);
   const [error, setError] = useState(loaded.error);
   const [toast, setToast] = useState("");
-  const [mode, setMode] = useState<"target" | "accepted">("target");
   const [category, setCategory] = useState("all");
   const [search, setSearch] = useState("");
   const [exporting, setExporting] = useState(false);
@@ -256,22 +255,9 @@ export default function App({
     "나의 취업 준비 현황",
     "",
     <>
-      <Radar career={selectedCareer} criteria={selectedCriteria} mode={mode} />
+      <Radar career={selectedCareer} criteria={selectedCriteria} />
     </>,
-    <div className="segmented">
-      <button
-        className={mode === "target" ? "active" : ""}
-        onClick={() => setMode("target")}
-      >
-        교수자 목표
-      </button>
-      <button
-        className={mode === "accepted" ? "active" : ""}
-        onClick={() => setMode("accepted")}
-      >
-        합격자 평균
-      </button>
-    </div>,
+    undefined,
   );
   const timeline = panel(
     "커리어 흐름",
@@ -907,8 +893,8 @@ export default function App({
                 <h3>교수자</h3>
                 <p>
                   {remote
-                    ? "교수자 계정으로 로그인하면 소속 학과의 최신 저장 기록을 열람하고, 평가 항목·목표·확보한 합격자 평균을 설정할 수 있습니다."
-                    : "상단 체험 역할에서 교수자 화면으로 전환하세요. 이 브라우저에 저장한 학생 기록을 열람하고, 평가 항목·목표·확보한 합격자 평균을 설정할 수 있습니다."}
+                    ? "교수자 계정으로 로그인하면 소속 학과의 최신 저장 기록을 열람하고, 평가 항목과 목표치를 설정할 수 있습니다."
+                    : "상단 체험 역할에서 교수자 화면으로 전환하세요. 이 브라우저에 저장한 학생 기록을 열람하고, 평가 항목과 목표치를 설정할 수 있습니다."}
                 </p>
                 <h3>현재 저장 범위</h3>
                 <p>
@@ -1180,7 +1166,6 @@ export default function App({
         <Radar
           career={selectedCareer}
           criteria={selectedCriteria}
-          mode={mode}
         />
         <p>
           달성률은 합격 확률이 아닙니다. 평가 기준 버전:{" "}

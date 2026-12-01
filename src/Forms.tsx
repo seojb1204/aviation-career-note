@@ -493,7 +493,7 @@ export function CriteriaForm({
         }
         setBusy(true);
         try {
-          await onSave({ ...criteria, version: crypto.randomUUID(), metrics });
+          await onSave({ ...criteria, version: crypto.randomUUID(), metrics: metrics.map(m => ({ ...m, accepted: null })) });
           message(
             "새 평가 기준을 저장했습니다. 이전 제출본의 기준은 유지됩니다.",
           );
@@ -518,7 +518,7 @@ export function CriteriaForm({
                 />
               </label>
               <label>
-                교수자 목표
+                목표치
                 <input
                   type="number"
                   min="0"
@@ -528,23 +528,6 @@ export function CriteriaForm({
                     update(
                       m.id,
                       "target",
-                      e.target.value === "" ? null : Number(e.target.value),
-                    )
-                  }
-                />
-              </label>
-              <label>
-                합격자 평균
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={m.accepted ?? ""}
-                  placeholder="확보한 데이터만 입력"
-                  onChange={(e) =>
-                    update(
-                      m.id,
-                      "accepted",
                       e.target.value === "" ? null : Number(e.target.value),
                     )
                   }

@@ -57,8 +57,8 @@ test("교수자 최신 기록: 전체 페이지 조회, 상세 재조회·수정
     assert.ok(ui.getByText("학생0의 최신 기록"));
     assert.ok(ui.getByRole('heading',{name:'커리어 흐름'}));
     assert.ok(ui.getByRole('heading',{name:'취업 준비 현황'}));
-    fireEvent.click(ui.getByRole('button',{name:'합격자 평균'}));
-    assert.ok(ui.getByRole('button',{name:'합격자 평균'}).classList.contains('active'));
+    assert.equal(ui.queryByRole('button',{name:'합격자 평균'}),null);
+    assert.ok(ui.getByText('달성률'));
     assert.equal(ui.queryByRole('button',{name:'이 기록 수정'}),null);
     rows[0].career.entries[0].title = "수정 후 새 제목";
     await act(async () =>

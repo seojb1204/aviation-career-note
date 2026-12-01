@@ -55,7 +55,7 @@ export async function createWord(career: Career, criteria: Criteria) {
             paragraph(`${career.profile.email} ${career.profile.phone}`),
             paragraph(`평가 기준 버전: ${criteria.version}`),
             table([
-              ["평가 항목", "실제 수치", "교수자 목표", "달성률"],
+              ["평가 항목", "실제 수치", "목표치", "달성률"],
               ...criteria.metrics.map((m) => [
                 m.name,
                 `${format(actual(career, m))} ${m.unit}`,
@@ -155,11 +155,9 @@ export async function createExcel(
     "집계",
     "단위",
     "실제 수치",
-    "교수자 목표",
+    "목표치",
     "목표 달성률 %",
     "상태",
-    "합격자 평균",
-    "합격자 대비 %",
   ]);
   for (const item of items) {
     const { career: c, criteria: k } = item;
@@ -218,8 +216,6 @@ export async function createExcel(
         m.target,
         a.percent,
         a.status,
-        m.accepted,
-        achievement(v, m.accepted).percent,
       ]);
     }
   }

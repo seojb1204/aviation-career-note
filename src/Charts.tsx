@@ -3,19 +3,17 @@ export { Timeline } from './CareerTimeline';
 export function Radar({
   career,
   criteria,
-  mode = "target",
   compact = false,
 }: {
   career: Career;
   criteria: Criteria;
-  mode?: "target" | "accepted";
   compact?: boolean;
 }) {
   const metrics = criteria.metrics;
   const data = metrics.map((m) => ({
     m,
     value: actual(career, m),
-    result: achievement(actual(career, m), m[mode]),
+    result: achievement(actual(career, m), m.target),
   }));
   const n = data.length;
   const max = 100;
@@ -68,7 +66,7 @@ export function Radar({
               </g>
             );
           })}
-          {data.every((d) => d.m[mode] !== null && d.m[mode] !== 0) && (
+          {data.every((d) => d.m.target !== null && d.m.target !== 0) && (
             <polygon
               points={polygon(100)}
               fill="#abc4ec22"
@@ -141,7 +139,7 @@ export function Radar({
                   <small>{m.unit}</small>
                 </th>
                 <td>{format(value)}</td>
-                <td>{m[mode] === null ? "기준 미등록" : format(m[mode])}</td>
+                <td>{m.target === null ? "기준 미등록" : format(m.target)}</td>
                 <td>
                   {result.percent === null ? (
                     <span className="muted small">{result.status}</span>
