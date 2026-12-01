@@ -29,6 +29,7 @@ test("학력 입력: 종류 전환 뒤 표시된 기본 만점으로 저장하�
       { scale: null, value: "0", valid: true },
       { scale: null, value: "", valid: true },
     ]) {
+      dom.window.localStorage.clear(); // independent grade scenario; draft recovery is tested separately
       const saved: Entry[] = [];
       let closed = false;
       const ui = render(React.createElement(EntryForm, {

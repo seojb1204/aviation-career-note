@@ -199,3 +199,37 @@ def submit(request: Request, body: dict):
     with authorized(request) as (conn,uid):
         conn.execute('select public.career_submit_snapshot(%s,%s,%s,%s,%s)',(body.get('semester'),body.get('consent'),body.get('requestId'),body.get('revision'),body.get('criteriaId')))
         return {'ok':True}
+
+
+@contextmanager
+def editing_authorized(request):
+    if not request.cookies.get(COOKIE): raise HTTPException(401, 'login_required')
+    with connection() as conn:
+        uid = identity(conn, request)
+        member = conn.execute('select role from public.career_memberships where user_id=%s and active', (uid,)).fetchone()
+        if not member or member['role'] != 'student': raise HTTPException(403, 'not_authorized')
+        # API identity is the only source of owner_id. Serialize concurrent draft writes.
+        conn.execute('select id from auth.users where id=%s for update', (uid,))
+        yield conn, uid
+
+@app.get('/api/editing')
+def get_editing(request: Request, slot: str="bulk"):
+    if slot not in ("bulk","single"): raise HTTPException(400,"invalid_slot")
+    with editing_authorized(request) as (conn, uid):
+        row = conn.execute('select payload,version from career_private.editing_drafts where owner_id=%s and slot=%s', (uid,slot)).fetchone()
+        return row or {'payload':None,'version':0}
+
+@app.post('/api/editing')
+def put_editing(request: Request, body: dict):
+    import json
+    slot=body.get('slot','bulk')
+    if slot not in ('bulk','single'): raise HTTPException(400,'invalid_slot')
+    payload=body.get('payload')
+    if payload is not None and (not isinstance(payload,dict) or len(json.dumps(payload).encode())>1000000): raise HTTPException(400,'invalid_draft')
+    with editing_authorized(request) as (conn, uid):
+        row=conn.execute('select version from career_private.editing_drafts where owner_id=%s and slot=%s',(uid,slot)).fetchone()
+        version=row['version'] if row else 0
+        if type(body.get('version')) is not int or body['version']!=version: raise HTTPException(409,'editing_conflict')
+        # Retain version tombstone on clear to prevent stale clients resurrecting drafts.
+        conn.execute('insert into career_private.editing_drafts(owner_id,slot,payload,version) values(%s,%s,%s,%s) on conflict(owner_id,slot) do update set payload=excluded.payload,version=excluded.version,updated_at=now()', (uid,slot,Jsonb(payload),version+1))
+        return {'version':version+1}

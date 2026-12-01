@@ -48,7 +48,7 @@ test("교수자 최신 기록: 전체 페이지 조회, 상세 재조회·수정
   );
   try {
     await act(async () => {});
-    assert.ok(ui.getByText("학생50"));
+    assert.ok(ui.getAllByText("학생50").length);
     assert.deepEqual(calls, [undefined, "049"]);
     await act(async () =>
       fireEvent.click(ui.getByRole("button", { name: "학생0 기록 보기" })),
@@ -71,7 +71,7 @@ test("교수자 최신 기록: 전체 페이지 조회, 상세 재조회·수정
       fireEvent.click(ui.getByRole("button", { name: "최신 기록 새로고침" })),
     );
     assert.equal(ui.queryByText("학생0의 최신 기록"), null);
-    assert.ok(ui.getByText("학생50"));
+    assert.ok(ui.getAllByText("학생50").length);
   } finally {
     cleanup();
     dom.window.close();

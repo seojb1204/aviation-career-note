@@ -68,6 +68,14 @@ export default function CurrentStudents({
       generation.current++;
     };
   }, [backend]);
+  useEffect(() => {
+    if (!backend) return;
+    const resume = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    document.addEventListener("visibilitychange", resume);
+    return () => document.removeEventListener("visibilitychange", resume);
+  }, [backend]);
   const current = rows.find((s) => s.owner_id === selected);
   const chosenMetric = criteria.metrics.find((m) => m.id === metricId);
   const filtered = rows
@@ -192,7 +200,8 @@ export default function CurrentStudents({
                 ? new Date(current.updated_at).toLocaleString("ko-KR")
                 : "체험 기록"}
             </p>
-            <div className="table-scroll">
+            <div className="mobile-student-cards">{criteria.metrics.map(m=><div className="student-card" key={m.id}><strong>{m.name}</strong><span>{format(actual(current.career,m))} {m.unit} · {metricStatus(current.career,m)}</span></div>)}</div>
+            <div className="table-scroll desktop-students">
               <table className="students">
                 <thead>
                   <tr>
@@ -229,7 +238,7 @@ export default function CurrentStudents({
           </>
         ) : (
           <>
-            <h3>학과 현황 · 조회된 학생 {rows.length}명</h3>
+<details className="department-summary"><summary>학과 통계 보기 · {rows.length}명</summary>            <h3>학과 현황 · 조회된 학생 {rows.length}명</h3>
             <div className="table-scroll">
               <table>
                 <thead>
@@ -270,7 +279,7 @@ export default function CurrentStudents({
                 </tbody>
               </table>
             </div>
-            <div className="form-grid">
+</details><details className="student-filters"><summary>역량 필터 · 정렬</summary>            <div className="form-grid">
               <label>
                 역량 필터
                 <select
@@ -311,7 +320,7 @@ export default function CurrentStudents({
                 </select>
               </label>
             </div>
-            <label className="search-field">
+</details>            <label className="search-field">
               학생 검색{" "}
               <input
                 value={search}
@@ -319,7 +328,30 @@ export default function CurrentStudents({
                 placeholder="이름 또는 학번"
               />
             </label>
-            <div className="table-scroll">
+            <div className="mobile-student-cards">
+              {filtered.map((s) => (
+                <button
+                  className="student-card"
+                  key={s.owner_id}
+                  onClick={() => {
+                    setSelected(s.owner_id);
+                    void refresh();
+                  }}
+                >
+                  <strong>{name(s)}</strong>
+                  <span>{s.career.profile.studentId}</span>
+                  <span>기록 {s.career.entries.length}건</span>
+                  <span>
+                    마지막 저장{" "}
+                    {s.updated_at
+                      ? new Date(s.updated_at).toLocaleString("ko-KR")
+                      : "체험 기록"}
+                  </span>
+                  <b>기록 보기 →</b>
+                </button>
+              ))}
+            </div>
+            <div className="table-scroll desktop-students">
               <table className="students">
                 <thead>
                   <tr>

@@ -80,11 +80,11 @@ test("통합 화면: 프로필·분류별 입력 → 1회 전체 저장 / 실패
     assert.equal(calls, 2);
     assert.equal(saved!.profile.name, "통합 검증");
     assert.deepEqual(
-      saved!.entries.slice(0, base.entries.length),
+      base.entries.map(e=>saved!.entries.find(x=>x.id===e.id)),
       base.entries,
     );
-    assert.equal(saved!.entries.at(-1)!.value, 4.2);
-    assert.equal(saved!.entries.at(-1)!.scale, 4.5);
+    assert.equal(saved!.entries.find(e=>e.title === "추가학교")!.value, 4.2);
+    assert.equal(saved!.entries.find(e=>e.title === "추가학교")!.scale, 4.5);
     await act(async () => release());
     assert.equal(closed, 1);
   } finally {

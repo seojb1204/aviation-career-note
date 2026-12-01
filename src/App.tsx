@@ -50,26 +50,28 @@ import ChangeHistory from "./ChangeHistory";
 import UsageGuide from "./UsageGuide";
 import { personalCsv } from "./reporting";
 import "./style.css";
+import SiteSettings from "./SiteSettings";
 const studentNav = [
   ["dashboard", "나의 대시보드", LayoutDashboard],
   ["career", "기록 입력·수정", NotebookPen],
-  ["submissions", "이전 제출 기록", History],
+  ["submissions", "과거 제출 자료", History],
 ] as const;
 const teacherNav = [
   ["teacher", "학생 현황", Users],
-  ["archives", "이전 제출 기록", History],
   ["criteria", "평가 기준 관리", Settings],
+  ["archives", "과거 제출 자료", History],
 ] as const;
 const titles: Record<string, string> = {
   dashboard: "나의 대시보드",
   career: "기록 입력·수정",
   timeline: "성장 그래프",
-  submissions: "이전 제출 기록",
-  archives: "이전 제출 기록",
+  submissions: "과거 제출 자료",
+  archives: "과거 제출 자료",
   teacher: "학생 현황",
   criteria: "평가 기준 관리",
   guide: "이용 안내",
   accounts: "계정 관리",
+  settings: "사이트 설정",
 };
 const icons = [
   GraduationCap,
@@ -85,7 +87,7 @@ function initialEntry(): Entry {
     category: "activity",
     title: "",
     organization: "",
-    start: today(),
+    start: "",
     end: "",
     ongoing: false,
     value: null,
@@ -114,7 +116,10 @@ export default function App({
   const [menu, setMenu] = useState(false);
   const [entry, setEntry] = useState<Entry | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [cardGroup,setCardGroup]=useState<{title:string;entries:Entry[]}|null>(null);
+  const [cardGroup, setCardGroup] = useState<{
+    title: string;
+    entries: Entry[];
+  } | null>(null);
   const [detail, setDetail] = useState<Entry | null>(null);
   const [error, setError] = useState(loaded.error);
   const [toast, setToast] = useState("");
@@ -128,7 +133,11 @@ export default function App({
   const [compare, setCompare] = useState("");
   const [resetOpen, setResetOpen] = useState(false);
   const changePage = (p: string) => {
-    if(p === "career"){setBulkOpen(true);setMenu(false);return;}
+    if (p === "career") {
+      setBulkOpen(true);
+      setMenu(false);
+      return;
+    }
     setPage(p);
     setView(null);
     setMenu(false);
@@ -276,7 +285,14 @@ export default function App({
         </div>
       ) : (
         career.entries.map((e) => (
-          <button key={e.id} className="record" onClick={() => {setCardGroup(null);setDetail(e);}}>
+          <button
+            key={e.id}
+            className="record"
+            onClick={() => {
+              setCardGroup(null);
+              setDetail(e);
+            }}
+          >
             <span
               className="record-icon"
               style={{
@@ -366,6 +382,7 @@ export default function App({
           ).map(([id, label, Icon]) => (
             <button
               key={id}
+              aria-haspopup={id === "career" ? "dialog" : undefined}
               className={page === id ? "active" : ""}
               onClick={() => changePage(id)}
             >
@@ -376,6 +393,12 @@ export default function App({
           ))}
         </nav>
         <div className="sidebar-bottom">
+          <button
+            className="guide-button"
+            onClick={() => changePage("settings")}
+          >
+            사이트 설정 · QR
+          </button>
           <button className="guide-button" onClick={() => changePage("guide")}>
             <BookOpen size={18} />
             이용 안내
@@ -472,7 +495,7 @@ export default function App({
           <div className="page-heading">
             <h1>{titles[page]}</h1>
           </div>
-          {role === "student" && page === "dashboard" && (
+          {role === "student" && page === "dashboard" && !menu && (
             <div className="dashboard-actions" aria-label="기록 작업">
               <button
                 className="button primary"
@@ -495,17 +518,66 @@ export default function App({
               {error}
             </div>
           )}
+          {page === "settings" && <SiteSettings />}
           {page === "accounts" && role === "admin" && remote && (
             <AdminMembers backend={remote.backend} />
           )}
           {page === "dashboard" && (
             <>
-              <div className="profile-strip"><strong>{state.career.profile.name||'내 기록'}</strong><span>{state.career.profile.department}{state.career.profile.grade&&` · ${state.career.profile.grade}학년`}</span></div>
+              <div className="profile-strip">
+                <strong>{state.career.profile.name || "내 기록"}</strong>
+                <span>
+                  {state.career.profile.department}
+                  {state.career.profile.grade &&
+                    ` · ${state.career.profile.grade}학년`}
+                </span>
+              </div>
               {timeline}
-              <CareerCards career={state.career} onSelect={setDetail} onMore={(title,entries)=>setCardGroup({title,entries})}/>
+              <details className="panel career-summary">
+                <summary>분야별 기록</summary>
+                <CareerCards
+                  career={state.career}
+                  onSelect={setDetail}
+                  onMore={(title, entries) => setCardGroup({ title, entries })}
+                />
+              </details>
               {comparison}
-              {remote&&<details className="change-history-access"><summary>변경 이력</summary><ChangeHistory key={state.revision} backend={remote.backend} owner={remote.workspace.userId}/></details>}
-
+              <section className="panel remaining-goals">
+                <h2>목표까지 남은 것</h2>
+                {state.criteria.metrics
+                  .filter(
+                    (m) =>
+                      m.target !== null &&
+                      actual(state.career, m) !== null &&
+                      actual(state.career, m)! < m.target!,
+                  )
+                  .slice(0, 3)
+                  .map((m) => (
+                    <p key={m.id}>
+                      {m.name}{" "}
+                      <strong>
+                        +{format(m.target! - actual(state.career, m)!)}
+                        {m.unit}
+                      </strong>
+                    </p>
+                  ))}
+                {!state.criteria.metrics.some(
+                  (m) =>
+                    m.target !== null &&
+                    actual(state.career, m) !== null &&
+                    actual(state.career, m)! < m.target!,
+                ) && <p>입력된 기록에서 부족한 목표가 없습니다.</p>}
+              </section>
+              {remote && (
+                <details className="change-history-access">
+                  <summary>변경 이력</summary>
+                  <ChangeHistory
+                    key={state.revision}
+                    backend={remote.backend}
+                    owner={remote.workspace.userId}
+                  />
+                </details>
+              )}
             </>
           )}
           {page === "submissions" &&
@@ -541,7 +613,7 @@ export default function App({
                   ) : (
                     <div className="empty">
                       <Send size={28} />
-                      <h3>아직 제출한 기록이 없어요.</h3>
+                      <h3>보관된 과거 제출 자료가 없습니다.</h3>
                       <p>
                         이전 제출본이 있을 때만 표시됩니다. 이제는 저장한 기록을
                         교수자가 바로 확인합니다.
@@ -721,7 +793,7 @@ export default function App({
                     {!state.submissions.length && (
                       <div className="empty">
                         <Users size={30} />
-                        <h3>아직 제출한 학생이 없습니다.</h3>
+                        <h3>보관된 과거 제출 자료가 없습니다.</h3>
                       </div>
                     )}
                   </>,
@@ -844,7 +916,7 @@ export default function App({
                 <h3>파일 출력</h3>
                 <p>
                   내보내기에서 PDF 인쇄용 문서, 편집 가능한 Word, Excel을 만들
-                  수 있습니다. 학생 현황에서는 최신 기록을, 이전 제출 기록에서는
+                  수 있습니다. 학생 현황에서는 최신 기록을, 과거 제출 자료에서는
                   과거 제출본을 내보냅니다.
                 </p>
                 {!remote && (
@@ -866,6 +938,15 @@ export default function App({
       </div>
       {entry && (
         <EntryForm
+          onLatest={async () => {
+            const latest = remote
+              ? (await remote.backend.load()).state
+              : loadState().state;
+            setState(latest);
+            return latest.career;
+          }}
+          draftKey={remote?.workspace.userId || "demo"}
+          draftBackend={remote?.backend}
           entry={entry}
           entries={state.career.entries}
           onClose={() => setEntry(null)}
@@ -902,6 +983,15 @@ export default function App({
         <CareerEditor
           career={state.career}
           shared={!!remote}
+          onLatest={async () => {
+            const latest = remote
+              ? (await remote.backend.load()).state
+              : loadState().state;
+            setState(latest);
+            return latest.career;
+          }}
+          draftKey={remote?.workspace.userId || "demo"}
+          draftBackend={remote?.backend}
           onClose={() => setBulkOpen(false)}
           onSave={async (career) => {
             await save({ ...state, career });
@@ -911,13 +1001,21 @@ export default function App({
           }}
         />
       )}
-      {cardGroup&&<Modal title={cardGroup.title} onClose={()=>setCardGroup(null)}><div className="detail">{details({...state.career,entries:cardGroup.entries})}</div></Modal>}
+      {cardGroup && (
+        <Modal title={cardGroup.title} onClose={() => setCardGroup(null)}>
+          <div className="detail">
+            {details({ ...state.career, entries: cardGroup.entries })}
+          </div>
+        </Modal>
+      )}
       {detail && (
         <Modal title="커리어 상세 정보" onClose={() => setDetail(null)}>
           <div className="detail">
             <span className="pill">{categories[detail.category].label}</span>
             <h2>{detail.title}</h2>
-            <p>{detail.organization}</p>
+            {detail.organization !== detail.title && (
+              <p>{detail.organization}</p>
+            )}
             <dl>
               <dt>기간 / 날짜</dt>
               <dd>
@@ -928,11 +1026,17 @@ export default function App({
               </dd>
               <dt>세부 구분</dt>
               <dd>{detail.subtype || "—"}</dd>
-              <dt>수치</dt>
-              <dd>
-                {format(detail.value)}
-                {detail.scale ? ` / ${detail.scale}` : ""}
-              </dd>
+              {!(
+                detail.category === "education" && detail.subtype === "고등학교"
+              ) && (
+                <>
+                  <dt>수치</dt>
+                  <dd>
+                    {format(detail.value)}
+                    {detail.scale ? ` / ${detail.scale}` : ""}
+                  </dd>
+                </>
+              )}
               <dt>상세 내용</dt>
               <dd>{detail.description || "등록된 상세 내용이 없습니다."}</dd>
             </dl>
@@ -956,47 +1060,11 @@ export default function App({
           onClose={() => setExportOpen(false)}
         >
           <div className="export-options">
-            <button
-              className="export-option"
-              onClick={() =>
-                download(
-                  new Blob([personalCsv(selectedCareer)], {
-                    type: "text/csv;charset=utf-8",
-                  }),
-                  "커리어노트_개인기록.csv",
-                )
-              }
-            >
-              개인 기록 CSV 다운로드
-            </button>
-            {role === "student" && (
-              <button
-                className="export-option"
-                onClick={() =>
-                  download(
-                    new Blob(
-                      [
-                        JSON.stringify(
-                          { exportedAt: new Date().toISOString(), ...state },
-                          null,
-                          2,
-                        ),
-                      ],
-                      { type: "application/json" },
-                    ),
-                    "커리어노트_전체기록.json",
-                  )
-                }
-              >
-                전체 데이터 다운로드 (프로필·기록·평가 기준·과거 제출본)
-              </button>
-            )}
             {exportError && (
               <p className="error" role="alert">
                 {exportError}
               </p>
             )}
-
             <button
               className="export-option"
               onClick={() => {
@@ -1021,17 +1089,55 @@ export default function App({
               </span>
               <ChevronRight />
             </button>
-            <button
-              className="export-option"
-              disabled={exporting}
-              onClick={() => doExport("excel")}
-            >
-              <FileText />
-              <span>
-                <strong>Excel 데이터 (.xlsx)</strong>
-              </span>
-              <ChevronRight />
-            </button>
+            <details>
+              <summary>데이터 백업</summary>{" "}
+              <button
+                className="export-option"
+                onClick={() =>
+                  download(
+                    new Blob([personalCsv(selectedCareer)], {
+                      type: "text/csv;charset=utf-8",
+                    }),
+                    "커리어노트_개인기록.csv",
+                  )
+                }
+              >
+                표 파일 (CSV)
+              </button>
+              {role === "student" && (
+                <button
+                  className="export-option"
+                  onClick={() =>
+                    download(
+                      new Blob(
+                        [
+                          JSON.stringify(
+                            { exportedAt: new Date().toISOString(), ...state },
+                            null,
+                            2,
+                          ),
+                        ],
+                        { type: "application/json" },
+                      ),
+                      "커리어노트_전체기록.json",
+                    )
+                  }
+                >
+                  전체 기록 백업 (JSON)
+                </button>
+              )}
+              <button
+                className="export-option"
+                disabled={exporting}
+                onClick={() => doExport("excel")}
+              >
+                <FileText />
+                <span>
+                  <strong>Excel 데이터 (.xlsx)</strong>
+                </span>
+                <ChevronRight />
+              </button>
+            </details>{" "}
           </div>
         </Modal>
       )}

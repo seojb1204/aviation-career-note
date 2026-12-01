@@ -11,11 +11,13 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.2",
+    "@types/qrcode": "1.5.6",
     "docx": "9.16.0",
     "exceljs": "4.4.0",
     "lucide-react": "0.468.0",
     "mammoth": "1.13.0",
     "pdfjs-dist": "6.5.438",
+    "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

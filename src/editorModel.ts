@@ -82,7 +82,7 @@ export function reviewCareer(
   const career: Career = {
     ...base,
     profile: { ...profile },
-    entries,
+    entries: entries.sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id)),
     confirmed: confirmed.filter((c) => Object.hasOwn(categories, c)),
   };
   return {

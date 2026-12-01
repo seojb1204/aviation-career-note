@@ -1,3 +1,9 @@
+# 최신 상태 — AWS release8b
+
+모바일 입력·개인 자동 임시저장·QR 공유 개선 배포. 목표 요약은 아래 유지. [배포 보고](mobile-drafts-release-2026-12-01.md), [이전 자료 이관 계획](legacy-migration-plan-2026-12-01.md). 이전 사이트 추가 작성본·제출본은 아직 미이관.
+
+---
+
 # 현재 프로젝트 상태 — 2026-12-01
 
 현재 배포 release7과 후속 디자인 검토를 구분한다. 최신 요약은 루트 README, 기획 원본은 Notion: https://app.notion.com/p/42803e4361a18179919cc7041555a3be

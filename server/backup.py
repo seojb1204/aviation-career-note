@@ -9,7 +9,7 @@ from psycopg import sql
 
 TABLES=['auth.users','auth.identities','public.career_departments','public.career_memberships',
         'public.career_drafts','public.career_criteria_versions','public.career_submissions',
-        'public.career_changes','career_private.membership_audit','career_private.enrollment_settings']
+        'public.career_changes','career_private.membership_audit','career_private.enrollment_settings','career_private.editing_drafts']
 def main():
     os.umask(0o077)
     directory=Path('/var/backups/career-note')
@@ -18,6 +18,8 @@ def main():
     with psycopg.connect(os.environ['DATABASE_URL'],connect_timeout=20) as conn:
         conn.execute('set transaction isolation level repeatable read read only')
         for table in TABLES:
+            if table=='career_private.editing_drafts' and not conn.execute('select to_regclass(%s)',(table,)).fetchone()[0]:
+                continue
             result['tables'][table]=conn.execute(sql.SQL("select coalesce(jsonb_agg(to_jsonb(t)),'[]') from {} t").format(sql.Identifier(*table.split('.')))).fetchone()[0]
     content=json.dumps(result,ensure_ascii=False,sort_keys=True).encode('utf-8')
     target=directory/(datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')+'.json')

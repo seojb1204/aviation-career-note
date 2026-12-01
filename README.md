@@ -1,3 +1,5 @@
+최신 운영: AWS release8b — [모바일·자동 임시저장·QR 배포 보고](docs/mobile-drafts-release-2026-12-01.md) / [이전 사이트 이관 계획](docs/legacy-migration-plan-2026-12-01.md).
+
 # 커리어노트
 
 항공서비스학과 학생의 커리어 기록을 관리하고 담당 교수자가 최신 저장본을 조회하는 서비스.

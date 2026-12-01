@@ -25,7 +25,7 @@ test("통합 저장: 기존 기록 ID·내용·확인항목을 그대로 보존�
   );
   assert.equal(review.valid, true, JSON.stringify(review.errors));
   assert.deepEqual(
-    review.career.entries.slice(0, base.entries.length),
+    base.entries.map(e=>review.career.entries.find(x=>x.id===e.id)),
     base.entries,
   );
   assert.equal(review.career.profile.phone, "010-0000-0000");
