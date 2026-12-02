@@ -40,7 +40,7 @@ import {
 import { loadState, persist, resetDemo } from "./storage";
 import { Timeline, Radar } from "./Charts";
 import { Modal, EntryForm, ProfileForm, CriteriaForm } from "./Forms";
-import { createWord, createExcel, download, exportSnapshots } from "./exports";
+import { createWord, createExcel, download, exportSnapshots, excelFilename } from "./exports";
 import ResumePrint from "./ResumePrint";
 import type { Backend, Workspace, Role } from "./backend";
 import GrowthComparison from "./GrowthComparison";
@@ -174,7 +174,7 @@ export default function App({
       const blob =
         type === "word"
           ? await createWord(selectedCareer, selectedCriteria)
-          : await createExcel([
+          : view && role !== "student" ? await exportSnapshots([view]) : await createExcel([
               {
                 career: selectedCareer,
                 criteria: selectedCriteria,
@@ -189,7 +189,7 @@ export default function App({
             ]);
       download(
         blob,
-        `커리어노트_${selectedCareer.profile.name}_${view ? view.semester : "작성본"}.${type === "word" ? "docx" : "xlsx"}`,
+        type === "word" ? `커리어노트_${selectedCareer.profile.name}_${view ? view.semester : "작성본"}.docx` : excelFilename(`커리어노트_${selectedCareer.profile.name}_${view ? view.semester : "작성본"}`),
       );
       notify("파일을 생성했습니다.");
     } catch {
@@ -720,7 +720,7 @@ export default function App({
                           try {
                             download(
                               await exportSnapshots(state.submissions),
-                              "커리어노트_전체제출기록.xlsx",
+                              excelFilename("커리어노트_제출기록"),
                             );
                           } catch {
                             setError("Excel 생성에 실패했습니다.");

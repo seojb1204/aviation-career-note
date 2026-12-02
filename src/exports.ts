@@ -229,7 +229,7 @@ export async function createExcel(
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
 }
-export async function createStaffExcel(items: { career: Career; criteria: Criteria; currentOwnerId: string; updatedAt: string }[]) {
+export async function createStaffExcel(items: { career: Career; criteria: Criteria; currentOwnerId?: string; updatedAt?: string; id?: string; semester?: string; submittedAt?: string }[], snapshots = false) {
   const { default: ExcelJS } = await import("exceljs");
   const book = new ExcelJS.Workbook();
   book.creator = "커리어노트";
@@ -246,15 +246,17 @@ export async function createStaffExcel(items: { career: Career; criteria: Criter
     sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
     return sheet;
   };
-  const summary = addSheet("학생별 요약", ["이름", "학번", "학과", "학년", "마지막 저장", ...metrics.map(m => `${m.name} (${m.unit})`), ...categoryKeys.map(key => `${categories[key].label} (건)`)]);
-  const detail = addSheet("기록 상세", ["이름", "학번", "학과", "분야", "기록명", "기관", "시작·취득일", "종료일", "진행 중", "수치", "만점", "세부 구분", "상세 내용"]);
-  for (const { career, criteria, updatedAt } of items) {
+  const snapshotHeaders = snapshots ? ["학기", "제출 ID", "평가 기준 버전"] : [];
+  const summary = addSheet("학생별 요약", ["이름", "학번", "학과", "학년", snapshots ? "제출 시각" : "마지막 저장", ...metrics.map(m => `${m.name} (${m.unit})`), ...categoryKeys.map(key => `${categories[key].label} (건)`), ...snapshotHeaders]);
+  const detail = addSheet("기록 상세", ["이름", "학번", "학과", "분야", "기록명", "기관", "시작·취득일", "종료일", "진행 중", "수치", "만점", "세부 구분", "상세 내용", ...snapshotHeaders, ...(snapshots ? ["제출 시각"] : [])]);
+  for (const { career, criteria, updatedAt, id, semester, submittedAt } of items) {
     const { profile, entries } = career;
-    summary.addRow([profile.name, profile.studentId, profile.department, profile.grade, updatedAt,
+    const snapshotValues = snapshots ? [semester || "", id || "", criteria.version] : [];
+    summary.addRow([profile.name, profile.studentId, profile.department, profile.grade, snapshots ? submittedAt : updatedAt,
       ...metrics.map(m => criteria.metrics.some(own => metricKey(own) === metricKey(m)) ? actual(career, m) : null),
-      ...categoryKeys.map(key => entries.filter(e => e.category === key).length)]);
+      ...categoryKeys.map(key => entries.filter(e => e.category === key).length), ...snapshotValues]);
     for (const entry of entries) detail.addRow([profile.name, profile.studentId, profile.department, categories[entry.category].label,
-      entry.title, entry.organization, entry.start, entry.end, entry.ongoing ? "예" : "아니오", entryValue(entry), entry.scale, entry.subtype, entry.description]);
+      entry.title, entry.organization, entry.start, entry.end, entry.ongoing ? "예" : "아니오", entryValue(entry), entry.scale, entry.subtype, entry.description, ...snapshotValues, ...(snapshots ? [submittedAt || ""] : [])]);
   }
   summary.eachRow(row => { row.alignment = { vertical: "middle", wrapText: false }; row.height = 24; });
   detail.eachRow(row => { row.alignment = { vertical: "top", wrapText: true }; });
@@ -269,4 +271,10 @@ export function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export const exportSnapshots = (snapshots: Submission[]) =>
-  createExcel(snapshots);
+  createStaffExcel(snapshots, true);
+
+export function excelFilename(label: string, now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-US", {timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit"}).formatToParts(now);
+  const part = (type: string) => parts.find(p => p.type === type)!.value;
+  return `${label}_${part("year")}-${part("month")}-${part("day")}.xlsx`;
+}

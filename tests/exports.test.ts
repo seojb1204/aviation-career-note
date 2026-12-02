@@ -3,7 +3,42 @@ import assert from "node:assert/strict";
 import { writeFile, mkdir } from "node:fs/promises";
 import ExcelJS from "exceljs";
 import { seed } from "../src/seed";
-import { createWord, createExcel, createStaffExcel } from "../src/exports";
+import { createWord, createExcel, createStaffExcel, exportSnapshots, excelFilename } from "../src/exports";
+import type { Submission } from "../src/domain";
+
+test("제출 Excel은 두 시트로 같은 학생의 서로 다른 제출 원본·학기·ID를 보존", async () => {
+  const state = seed();
+  const snapshots = ["2026-1", "2026-2"].map((semester, i) => ({
+    id: `submission-${i}`, studentId: state.career.profile.studentId, semester,
+    submittedAt: `2026-${i ? '12' : '06'}-01T01:00:00Z`,
+    career: structuredClone(state.career), criteria: structuredClone(state.criteria),
+  })) as Submission[];
+  snapshots[0].career.entries[0].title = "이전 제출 당시 기록";
+  snapshots[1].career.entries[0].title = "다음 학기 기록";
+  const before = JSON.stringify(snapshots);
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(Buffer.from(await (await exportSnapshots(snapshots)).arrayBuffer()) as any);
+  assert.deepEqual(book.worksheets.map(s => s.name), ["학생별 요약", "기록 상세"]);
+  const summary = book.worksheets[0], detail = book.worksheets[1];
+  assert.equal(summary.rowCount, 3);
+  const cell = (sheet: ExcelJS.Worksheet, row: number, heading: string) => {
+    const headers = sheet.getRow(1).values as any[];
+    return sheet.getRow(row).getCell(headers.indexOf(heading)).value;
+  };
+  assert.equal(cell(summary, 2, "학기"), "2026-1");
+  assert.equal(cell(summary, 3, "제출 ID"), "submission-1");
+  assert.equal(cell(summary, 2, "제출 시각"), snapshots[0].submittedAt);
+  assert.equal(detail.rowCount, state.career.entries.length * 2 + 1);
+  assert.equal(cell(detail, 2, "기록명"), "이전 제출 당시 기록");
+  assert.equal(cell(detail, state.career.entries.length + 2, "기록명"), "다음 학기 기록");
+  assert.equal(cell(detail, state.career.entries.length + 2, "제출 ID"), "submission-1");
+  assert.equal(JSON.stringify(snapshots), before);
+});
+
+test("Excel 파일 날짜는 한국시간 자정 경계를 따른다", () => {
+  assert.equal(excelFilename("커리어노트_제출기록", new Date("2026-12-01T14:59:59Z")), "커리어노트_제출기록_2026-12-01.xlsx");
+  assert.equal(excelFilename("커리어노트_제출기록", new Date("2026-12-01T15:00:00Z")), "커리어노트_제출기록_2026-12-02.xlsx");
+});
 test("교수자 Excel은 두 시트에서 학생별 한 줄과 이름이 있는 개별 기록을 보인다", async () => {
   const first = seed();
   const second = seed();

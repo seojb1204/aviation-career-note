@@ -7,7 +7,7 @@ import {
   type Entry,
 } from "./domain";
 import type { Backend, CurrentStudent } from "./backend";
-import { createStaffExcel, download } from "./exports";
+import { createStaffExcel, download, excelFilename } from "./exports";
 import ChangeHistory from "./ChangeHistory";
 import StudentCareerView from "./StudentCareerView";
 import CareerEditor from "./CareerEditor";
@@ -144,7 +144,7 @@ export default function CurrentStudents({
                     updatedAt: s.updated_at,
                   })),
                 ),
-                "커리어노트_최신기록.xlsx",
+                excelFilename("커리어노트_최신기록"),
               );
             } catch {
               setError(
