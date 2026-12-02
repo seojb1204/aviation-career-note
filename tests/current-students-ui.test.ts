@@ -51,6 +51,12 @@ test("교수자 최신 기록: 전체 페이지 조회, 상세 재조회·수정
     await act(async () => {});
     assert.ok(ui.getAllByText("학생50").length);
     assert.deepEqual(calls, [undefined, "049"]);
+    assert.equal(ui.queryByText(/학과 통계 보기/), null);
+    assert.equal(ui.queryByText(/역량 필터/), null);
+    fireEvent.change(ui.getByPlaceholderText("이름 또는 학번"), {target: {value: "S50"}});
+    assert.ok(ui.getByRole("button", {name: "학생50 기록 보기"}));
+    assert.equal(ui.queryByRole("button", {name: "학생0 기록 보기"}), null);
+    fireEvent.change(ui.getByPlaceholderText("이름 또는 학번"), {target: {value: ""}});
     await act(async () =>
       fireEvent.click(ui.getByRole("button", { name: "학생0 기록 보기" })),
     );

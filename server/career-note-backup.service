@@ -5,7 +5,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 EnvironmentFile=/etc/career-note.env
-ExecStart=/opt/career-note/venv/bin/python /opt/career-note/backup.py
+ExecStart=/opt/career-note/venv/bin/python /opt/career-note/current/server/backup.py
 User=root
 UMask=0077
 PrivateTmp=true

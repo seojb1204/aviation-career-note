@@ -1,4 +1,4 @@
-최신 운영: AWS release14 — [Claude 구조 검토 브리프](docs/claude-review-brief.md) / [기획·결정 문서](https://app.notion.com/p/42803e4361a18179919cc7041555a3be).
+최신 운영: AWS release18 — [화면 정리·자동 백업 검증](docs/maintenance-release-2026-12-02.md) / [기획·결정 문서](https://app.notion.com/p/42803e4361a18179919cc7041555a3be).
 
 # 커리어노트
 
@@ -6,7 +6,7 @@
 
 - 운영 주소: https://career-note.freeddns.org
 - 기획·결정 원본: https://app.notion.com/p/42803e4361a18179919cc7041555a3be
-- 현재 배포: AWS release `20261201-14` (2026-12-01). 서버 FastAPI / DB Neon PostgreSQL / Google 로그인.
+- 현재 배포: AWS release `20261202-18` (2026-12-02). 서버 FastAPI / DB Neon PostgreSQL / Google 로그인.
 - 학생은 기록을 저장하면 됩니다. 같은 학과의 활성 교수자·관리자가 최신 저장본을 조회합니다. 기존 제출본은 과거 자료로 보존합니다.
 - 로그인 없이 체험하기는 별도 브라우저 로컬 데이터입니다.
 
@@ -38,7 +38,7 @@ HTTP API용 배포 빌드: PowerShell에서 `$env:VITE_API_MODE='http'; npm run 
 
 - 프런트엔드/DB 자동 테스트 119개 통과. 목표치 단일화 후 배포 주소 PC 1440px·모바일 390px 체험 화면에서 이전 비교 탭 제거를 확인했습니다.
 - Google 학생·관리자 실제 로그인 및 저장→조회는 AWS 이전 단계에서 확인했습니다. 이후 UI 변경 검증은 체험 데이터로 수행했습니다.
-- 교수자 첫 화면의 ‘학과 통계 보기’와 ‘역량 필터 · 정렬’ 제거는 계획 중이며 아직 화면에서 제거하지 않았습니다.
+- 교수자·관리자 학과 통계 및 역량 필터·정렬 제거 완료. 자동 테스트122개 및 운영 PC·모바일 체험 검증 통과. 자동 백업과 임시 테이블 복원 검사 완료. [백업 범위·한계](docs/maintenance-release-2026-12-02.md).
 
 [현재 프로젝트 상태](docs/project-current-state.md) · [최신 UI 배포 검증](docs/ui-flow-release-2026-12-01.md) · [AWS 이전 기록](docs/aws-migration-2026-12-01.md) · [미배포 그래프 시안](docs/design-preview/README.md)
 

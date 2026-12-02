@@ -1,7 +1,6 @@
 import { entryValue } from "./domain";
 import { useEffect, useRef, useState } from "react";
 import {
-  actual,
   categories,
   format,
   type Criteria,
@@ -9,7 +8,6 @@ import {
 } from "./domain";
 import type { Backend, CurrentStudent } from "./backend";
 import { createStaffExcel, download } from "./exports";
-import { metricStatus, metricSummary } from "./reporting";
 import ChangeHistory from "./ChangeHistory";
 import StudentCareerView from "./StudentCareerView";
 import CareerEditor from "./CareerEditor";
@@ -31,9 +29,6 @@ export default function CurrentStudents({
   const [rows, setRows] = useState<CurrentStudent[]>(backend ? [] : demo);
   const [selected, setSelected] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [metricId, setMetricId] = useState("");
-  const [status, setStatus] = useState("");
-  const [sort, setSort] = useState("updated");
   const [busy, setBusy] = useState(!!backend);
   const [error, setError] = useState("");
   const [checkedAt, setCheckedAt] = useState("");
@@ -85,33 +80,10 @@ export default function CurrentStudents({
     return () => document.removeEventListener("visibilitychange", resume);
   }, [backend]);
   const current = rows.find((s) => s.owner_id === selected);
-  const chosenMetric = criteria.metrics.find((m) => m.id === metricId);
   const filtered = rows
-    .filter(
-      (s) =>
-        `${s.career.profile.name} ${s.career.profile.studentId}`
-          .toLowerCase()
-          .includes(search.trim().toLowerCase()) &&
-        (!chosenMetric ||
-          !status ||
-          metricStatus(s.career, chosenMetric) === status),
-    )
-    .sort((a, b) => {
-      if (sort === "name")
-        return a.career.profile.name.localeCompare(b.career.profile.name, "ko");
-      if (sort === "metric" && chosenMetric) {
-        const av = actual(a.career, chosenMetric),
-          bv = actual(b.career, chosenMetric);
-        return (
-          (bv ?? -Infinity) - (av ?? -Infinity) ||
-          a.owner_id.localeCompare(b.owner_id)
-        );
-      }
-      return (
-        b.updated_at.localeCompare(a.updated_at) ||
-        a.owner_id.localeCompare(b.owner_id)
-      );
-    });
+    .filter(s => `${s.career.profile.name} ${s.career.profile.studentId}`
+      .toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at) || a.owner_id.localeCompare(b.owner_id));
   const name = (s: CurrentStudent) => s.career.profile.name || "이름 미입력";
   const showEntry = (e: Entry) => (
     <article className="live-entry" key={e.id}>
@@ -227,87 +199,7 @@ export default function CurrentStudents({
           </>
         ) : (
           <>
-<details className="department-summary"><summary>학과 통계 보기 · {rows.length}명</summary>            <h3>학과 현황 · 조회된 학생 {rows.length}명</h3>
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>역량</th>
-                    <th>학생 수</th>
-                    <th>평균</th>
-                    <th>미달성</th>
-                    <th>달성 / 전체</th>
-                    <th>초과 달성</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {criteria.metrics.map((m) => {
-                    const s = metricSummary(
-                      rows.map((row) => row.career),
-                      m,
-                    );
-                    return (
-                      <tr key={m.id}>
-                        <th>{m.name}</th>
-                        <td>
-                          {s.total}
-                        </td>
-                        <td>{format(s.average)}</td>
-                        <td>{s.below}</td>
-                        <td>
-                          {m.target === null || m.target === 0
-                            ? "기준 미등록"
-                            : `${s.achieved} / ${s.registered}`}
-                        </td>
-                        <td>{s.exceeded}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-</details><details className="student-filters"><summary>역량 필터 · 정렬</summary>            <div className="form-grid">
-              <label>
-                역량 필터
-                <select
-                  value={metricId}
-                  onChange={(e) => setMetricId(e.target.value)}
-                >
-                  <option value="">전체 역량</option>
-                  {criteria.metrics.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                평가 상태
-                <select
-                  value={status}
-                  disabled={!chosenMetric}
-                  onChange={(e) => setStatus(e.target.value)}
-                >
-                  <option value="">전체 상태</option>
-                  {["기준 미등록", "미달성", "달성", "초과 달성"].map(
-                    (s) => (
-                      <option key={s}>{s}</option>
-                    ),
-                  )}
-                </select>
-              </label>
-              <label>
-                정렬
-                <select value={sort} onChange={(e) => setSort(e.target.value)}>
-                  <option value="updated">최근 저장순</option>
-                  <option value="name">이름순</option>
-                  <option value="metric" disabled={!chosenMetric}>
-                    선택 역량 높은순
-                  </option>
-                </select>
-              </label>
-            </div>
-</details>            <label className="search-field">
+<label className="search-field">
               학생 검색{" "}
               <input
                 value={search}
@@ -381,8 +273,8 @@ export default function CurrentStudents({
             </div>
             {!filtered.length && (
               <p className="empty">
-                {search || (chosenMetric && status)
-                  ? "검색·필터 조건에 맞는 학생이 없습니다."
+                {search
+                  ? "검색 조건에 맞는 학생이 없습니다."
                   : "아직 저장한 학생 기록이 없습니다."}
               </p>
             )}
