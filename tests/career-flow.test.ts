@@ -129,3 +129,18 @@ test("0일 활동의 폭은 0, 잘못된 달력 날짜를 다른 날짜로 바�
   assert.equal(l.items[0].from, l.items[0].to);
   assert.equal(l.items[0].hitTo - l.items[0].hitFrom, 44);
 });
+
+test("web education is a dated background, not a competing event row", () => {
+  const demo = seed().career.entries;
+  const filtered = demo.filter(entry => entry.category === "education");
+  assert.ok(filtered.length > 0);
+  const mobile = careerFlow(demo, "2026-12-01", 360, true, true);
+  assert.equal(mobile.education.length, filtered.length);
+  assert.ok(mobile.education.every(item => item.from <= item.to));
+  assert.ok(mobile.items.every(item => item.group !== "education" && item.row >= 0));
+  const educationOnly = careerFlow(filtered, "2026-12-01", 360, true, true);
+  assert.equal(educationOnly.education.length, filtered.length);
+  assert.equal(educationOnly.items.length, 0);
+  assert.equal(careerFlow(filtered, "2026-12-01", 360).items.length, filtered.length);
+  assert.deepEqual(zoomView({scale: 3, offset: .4}, .4, 90, 160, mobile.plotWidth, mobile.maxScale), {scale: 1, offset: 0});
+});
