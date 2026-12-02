@@ -48,7 +48,7 @@ export function zoomView(
   const anchor = view.offset + anchorPx / (plotWidth * view.scale);
   return boundView(scale, anchor - nextPx / (plotWidth * scale), maxScale);
 }
-export function careerFlow(entries: Entry[], asOf: string, width = 800, compactSchool = false) {
+export function careerFlow(entries: Entry[], asOf: string, width = 800, compactSchool = false, educationBackground = false) {
   width = Math.max(120, width);
   const plotWidth = width - FLOW_MARGIN * 2;
   const valid = entries.filter(
@@ -132,10 +132,16 @@ export function careerFlow(entries: Entry[], asOf: string, width = 800, compactS
     }
     rowOffset += rowEnds.length;
   }
-  const baseline = Math.max(100, rowOffset * 56 + 24),
+  const education = educationBackground ? items.filter(i => i.group === "education") : [];
+  const visibleItems = educationBackground ? items.filter(i => i.group !== "education").map(i => ({
+    ...i, row: i.row - (education.length ? Math.max(...education.map(edu => edu.row)) + 1 : 0),
+  })) : items;
+  const educationRows = education.length ? Math.max(...education.map(i => i.row)) + 1 : 0;
+  const baseline = Math.max(100, (rowOffset - educationRows) * 56 + (educationRows ? 36 + educationRows * 24 : 24)),
     maxScale = Math.min(64, Math.max(4, (max - min) / DAY / 7));
   return {
-    items,
+    items: visibleItems,
+    education,
     width,
     plotWidth,
     baseline,

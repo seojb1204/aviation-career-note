@@ -1,6 +1,5 @@
 import { entryValue } from "./domain";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Maximize2, X, Minus, Plus } from "lucide-react";
 import { categories, format, today, type Career, type Entry } from "./domain";
 import {
   careerFlow,
@@ -25,8 +24,7 @@ export function Timeline({
 }) {
   const [filter, setFilter] = useState("all"),
     [period, setPeriod] = useState("all");
-  const [expanded, setExpanded] = useState(false),
-    [width, setWidth] = useState(print ? 1000 : 800),
+  const [width, setWidth] = useState(print ? 1000 : 800),
     [view, setView] = useState<FlowView>(fitView);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const chart = useRef<HTMLDivElement>(null),
@@ -45,10 +43,11 @@ export function Timeline({
     [career.entries, filter, period, asOf],
   );
   const layout = useMemo(
-    () => careerFlow(entries, asOf, width, !print),
+    () => careerFlow(entries, asOf, width, !print, !print),
     [entries, asOf, width, print],
   );
-  const selected = layout.items.find((i) => i.entry.id === selectedId)?.entry;
+  const selected = entries.find((e) => e.id === selectedId);
+  const hasRecords = layout.items.length > 0 || layout.education.length > 0;
   const latest = useRef({ view, layout });
   latest.current = { view, layout };
   const changeView = (v: FlowView) => {
@@ -73,23 +72,10 @@ export function Timeline({
     const observer = new ResizeObserver(resize);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [expanded, layout.items.length > 0, print]);
-  useEffect(() => {
-    if (!expanded) return;
-    const old = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const close = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setExpanded(false);
-    };
-    window.addEventListener("keydown", close);
-    return () => {
-      document.body.style.overflow = old;
-      window.removeEventListener("keydown", close);
-    };
-  }, [expanded]);
+  }, [hasRecords, print]);
   useEffect(() => {
     const el = chart.current;
-    if (!el) return;
+    if (!el || print) return;
     type Gesture = {
       mode: "pending" | "pan" | "vertical" | "pinch";
       x: number;
@@ -196,17 +182,67 @@ export function Timeline({
       gesture = null;
       suppressClick.current = Date.now() + 400;
     };
+    const wheel = (e: WheelEvent) => {
+      // Reserve ordinary vertical wheel scrolling outside the chart.
+      // Keep browser/page zoom shortcuts independent from the timeline.
+      if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      const { view, layout } = latest.current;
+      const units = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1;
+      const next = view.scale * Math.exp(-e.deltaY * units * 0.002);
+      const anchor = Math.max(0, Math.min(layout.plotWidth, local(e.clientX)));
+      const result = zoomView(view, next, anchor, anchor, layout.plotWidth, layout.maxScale);
+      if (result.scale === view.scale) return;
+      if (e.cancelable) e.preventDefault();
+      changeView(result);
+    };
+    let mouse: { id: number; x: number; view: FlowView; moved: boolean } | null = null;
+    const mouseDown = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || e.button !== 0 || latest.current.view.scale <= 1) return;
+      mouse = { id: e.pointerId, x: e.clientX, view: latest.current.view, moved: false };
+    };
+    const mouseMove = (e: PointerEvent) => {
+      if (!mouse || e.pointerId !== mouse.id) return;
+      if (!(e.buttons & 1)) { mouseEnd(e); return; }
+      const dx = e.clientX - mouse.x;
+      if (!mouse.moved && Math.abs(dx) < 6) return;
+      if (!mouse.moved) {
+        mouse.moved = true;
+        el.setPointerCapture?.(e.pointerId);
+        el.dataset.dragging = "true";
+      }
+      const { layout } = latest.current;
+      suppressClick.current = Date.now() + 400;
+      changeView(boundView(mouse.view.scale, mouse.view.offset - dx / (layout.plotWidth * mouse.view.scale), layout.maxScale));
+    };
+    const mouseEnd = (e: PointerEvent) => {
+      if (mouse?.id !== e.pointerId) return;
+      if (mouse.moved) suppressClick.current = Date.now() + 80;
+      mouse = null;
+      delete el.dataset.dragging;
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    el.addEventListener("pointerdown", mouseDown);
+    el.addEventListener("pointermove", mouseMove);
+    el.addEventListener("pointerup", mouseEnd);
+    el.addEventListener("pointercancel", mouseEnd);
+    el.addEventListener("lostpointercapture", mouseEnd);
     el.addEventListener("touchstart", start, { passive: false });
     el.addEventListener("touchmove", move, { passive: false });
     el.addEventListener("touchend", end);
     el.addEventListener("touchcancel", cancel);
     return () => {
+      el.removeEventListener("wheel", wheel);
+      el.removeEventListener("pointerdown", mouseDown);
+      el.removeEventListener("pointermove", mouseMove);
+      el.removeEventListener("pointerup", mouseEnd);
+      el.removeEventListener("pointercancel", mouseEnd);
+      el.removeEventListener("lostpointercapture", mouseEnd);
       el.removeEventListener("touchstart", start);
       el.removeEventListener("touchmove", move);
       el.removeEventListener("touchend", end);
       el.removeEventListener("touchcancel", cancel);
     };
-  }, [layout.items.length > 0, expanded]);
+  }, [hasRecords, print]);
   const x = (n: number) =>
     FLOW_MARGIN + (n - view.offset) * layout.plotWidth * view.scale;
   const select = (e: Entry) => {
@@ -269,7 +305,7 @@ export function Timeline({
   }
   const rangeLabel = `${new Date(leftTime).toISOString().slice(0, 10)} — ${new Date(rightTime).toISOString().slice(0, 10)}`;
   return (
-    <div className={`career-flow duration-flow${expanded ? " expanded" : ""}`}>
+    <div className="career-flow duration-flow">
       <div className="flow-tools">
         <select
           aria-label="흐름 기간"
@@ -292,32 +328,6 @@ export function Timeline({
             </option>
           ))}
         </select>
-        <button className="button" onClick={() => changeView(fitView)}>
-          전체 보기
-        </button>
-        <button
-          className="button"
-          aria-label="시간축 축소"
-          disabled={view.scale <= 1}
-          onClick={() => zoom(1 / 1.5)}
-        >
-          <Minus size={17} />
-        </button>
-        <button
-          className="button"
-          aria-label="시간축 확대"
-          disabled={view.scale >= layout.maxScale}
-          onClick={() => zoom(1.5)}
-        >
-          <Plus size={17} />
-        </button>
-        <button
-          className="button"
-          aria-label={expanded ? "확대 닫기" : "그래프 확대"}
-          onClick={() => setExpanded(!expanded)}
-        >
-          {expanded ? <X size={17} /> : <Maximize2 size={17} />}
-        </button>
       </div>
       <div className="duration-legend" aria-label="그래프 범례">
         {[
@@ -329,14 +339,14 @@ export function Timeline({
           <span key={key}>
             <i
               className={key === "point" ? "point" : ""}
-              style={{ background: flowColors[key as keyof typeof flowColors] }}
+              style={{ background: key === "education" && !print ? "#e7eef9" : flowColors[key as keyof typeof flowColors] }}
             />
             {label}
           </span>
         ))}
       </div>
       {layout.compressionBoundary !== null && <small className="duration-compression">고등학교 구간 축소 표시</small>}
-      {!layout.items.length ? (
+      {!hasRecords ? (
         <p className="empty">표시할 기록이 없습니다.</p>
       ) : (
         <>
@@ -346,6 +356,7 @@ export function Timeline({
             role="region"
             aria-label="커리어 흐름 그래프"
             tabIndex={0}
+            title="휠 또는 두 손가락으로 확대·축소, 확대 상태에서 좌우로 드래그"
             data-scale={view.scale}
             data-offset={view.offset}
             onKeyDown={(e) => {
@@ -389,6 +400,13 @@ export function Timeline({
                   />
                 </clipPath>
               </defs>
+              <g clipPath={`url(#${clip})`} pointerEvents="none" aria-hidden="true">
+                {layout.education.map((i) => {
+                  const left = Math.max(FLOW_MARGIN, x(i.from));
+                  const right = Math.min(width - FLOW_MARGIN, x(i.to));
+                  return right > left ? <rect key={i.entry.id} className="education-band" x={left} y={8} width={right - left} height={layout.baseline - 8} rx={3} fill="#e7eef9" fillOpacity=".78" /> : null;
+                })}
+              </g>
               {ticks.map((t) => (
                 <g key={t.key}>
                   <line
@@ -420,6 +438,24 @@ export function Timeline({
                 stroke="#8a9ab0"
               />
               <g clipPath={`url(#${clip})`}>
+                {layout.education.map((i) => {
+                  const left = Math.max(FLOW_MARGIN, x(i.from));
+                  const right = Math.min(width - FLOW_MARGIN, x(i.to));
+                  if (right <= left) return null;
+                  const available = right - left;
+                  const label = i.entry.subtype === "고등학교" ? "학력 · 고교" : "학력 · 대학 재학";
+                  const y = 12 + i.row * 24;
+                  const hitLeft = Math.min(left, width - FLOW_MARGIN - 44);
+                  return <g key={i.entry.id} className="duration-event" role="button" tabIndex={0}
+                    aria-label={`학력: ${i.entry.title}`} aria-pressed={selectedId === i.entry.id}
+                    data-id={i.entry.id} data-group="education" onClick={() => select(i.entry)}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedId(i.entry.id); } }}>
+                    <title>{i.entry.title}</title>
+                    <rect className="record-hit" x={hitLeft} y={y - 4} width={Math.max(44, Math.min(100, available))} height={24} rx={4}
+                      fill={selectedId === i.entry.id ? "#d4e2f5" : "transparent"} />
+                    {available >= 27 && <text x={left + 3} y={y + 12} fill="#405a77" fontSize={11} fontWeight={700} pointerEvents="none">{available >= 88 ? label : "학력"}</text>}
+                  </g>;
+                })}
                 {layout.items.map((i) => {
                   const a = x(i.from),
                     b = x(i.to),
