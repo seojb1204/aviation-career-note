@@ -42,6 +42,7 @@ import { Timeline, Radar } from "./Charts";
 import { Modal, EntryForm, ProfileForm, CriteriaForm } from "./Forms";
 import { createWord, createExcel, download, exportSnapshots, excelFilename } from "./exports";
 import ResumePrint from "./ResumePrint";
+import { TimelineHeading } from './ResponsiveTimeline';
 import type { Backend, Workspace, Role } from "./backend";
 import GrowthComparison from "./GrowthComparison";
 import CareerEditor from "./CareerEditor";
@@ -207,7 +208,7 @@ export default function App({
     <section className="panel">
       <div className="panel-head">
         <div>
-          <h2>{title}</h2>
+          <h2>{title === '커리어 흐름' ? <TimelineHeading/> : title}</h2>
           {sub && <p>{sub}</p>}
         </div>
         {action}

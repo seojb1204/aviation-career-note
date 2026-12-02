@@ -1,5 +1,5 @@
 import { actual, achievement, format, type Career, type Criteria } from './domain';
-export { Timeline } from './CareerTimeline';
+export { Timeline } from './ResponsiveTimeline';
 export function Radar({
   career,
   criteria,
