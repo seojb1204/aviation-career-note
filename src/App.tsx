@@ -172,6 +172,7 @@ export default function App({
     setExporting(true);
     setExportError("");
     try {
+      if (remote?.backend.auditExport) await remote.backend.auditExport([view?.ownerId || remote.workspace.userId], type);
       const blob =
         type === "word"
           ? await createWord(selectedCareer, selectedCriteria)
@@ -467,6 +468,7 @@ export default function App({
                 <button
                   className="text-button"
                   onClick={async () => {
+                    if (!window.confirm('로그아웃하면 이 기기의 임시 입력을 지웁니다. 저장한 기록과 서버 임시본은 유지됩니다. 계속할까요?')) return;
                     try {
                       await remote.backend.signOut();
                     } catch (e) {
@@ -719,6 +721,7 @@ export default function App({
                         onClick={async () => {
                           setExporting(true);
                           try {
+                            if (remote?.backend.auditExport) await remote.backend.auditExport([...new Set(state.submissions.map(s=>s.ownerId).filter((id):id is string=>!!id))], 'excel');
                             download(
                               await exportSnapshots(state.submissions),
                               excelFilename("커리어노트_제출기록"),
@@ -1058,9 +1061,12 @@ export default function App({
             )}
             <button
               className="export-option"
-              onClick={() => {
-                flushSync(() => setExportOpen(false));
-                window.print();
+              onClick={async () => {
+                try {
+                  if (remote?.backend.auditExport) await remote.backend.auditExport([view?.ownerId || remote.workspace.userId], 'pdf');
+                  flushSync(() => setExportOpen(false));
+                  window.print();
+                } catch { setExportError('내보내기 요청을 확인하지 못했습니다. 다시 시도해 주세요.'); }
               }}
             >
               <FileText />

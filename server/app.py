@@ -54,6 +54,9 @@ def user_role(conn, uid):
     conn.execute('set local role authenticated')
     conn.execute("select set_config('request.jwt.claim.sub',%s,true)", (str(uid),))
 
+def audit(conn, kind, owners):
+    conn.execute('select public.career_record_access(%s,%s::uuid[])', (kind,list(dict.fromkeys(owners))))
+
 @contextmanager
 def authorized(request):
     token = request.cookies.get(COOKIE, '')
@@ -156,14 +159,36 @@ def workspace(request: Request):
         if not member: raise HTTPException(403,'inactive_account')
         draft = conn.execute('select career,revision,updated_at from public.career_drafts where owner_id=%s',(uid,)).fetchone()
         criteria = conn.execute('select criteria from public.career_criteria_versions where department_id=%s order by version_no desc limit 1',(member['department_id'],)).fetchone()
-        snapshots = conn.execute('select id,owner_id,request_id,semester,career,criteria,consent_at,submitted_at from public.career_submissions order by submitted_at desc,id desc').fetchall()
+        snapshots = conn.execute('select id,owner_id,request_id,semester,career,criteria,consent_at,submitted_at from public.career_submissions order by id limit 50').fetchall()
+        audit(conn,'snapshots_read',[s['owner_id'] for s in snapshots])
         return {'role':member['role'],'userId':uid,'departmentId':member['department_id'],
-                'draft':draft,'criteria':criteria['criteria'] if criteria else None,'snapshots':snapshots}
+                'draft':draft,'criteria':criteria['criteria'] if criteria else None,'snapshots':snapshots,
+                'snapshotAfter':snapshots[-1]['id'] if len(snapshots)==50 else None}
+
+@app.get('/api/snapshots')
+def snapshots_page(request: Request, after: UUID):
+    with authorized(request) as (conn,uid):
+        rows=conn.execute('select id,owner_id,request_id,semester,career,criteria,consent_at,submitted_at from public.career_submissions where id>%s order by id limit 50',(after,)).fetchall()
+        audit(conn,'snapshots_read',[r['owner_id'] for r in rows])
+        return {'snapshots':rows,'snapshotAfter':rows[-1]['id'] if len(rows)==50 else None}
 
 @app.get('/api/students')
 def students(request: Request, after: UUID | None=None):
     with authorized(request) as (conn,uid):
-        return conn.execute('select * from public.career_list_current_students(%s)',(after,)).fetchall()
+        rows=conn.execute('select * from public.career_list_current_students(%s)',(after,)).fetchall()
+        audit(conn,'students_read',[r['owner_id'] for r in rows])
+        return rows
+
+@app.post('/api/export-request')
+def export_request(request: Request, body: dict):
+    owners=body.get('owners')
+    if body.get('format') not in ('excel','word','pdf') or not isinstance(owners,list) or not 1<=len(owners)<=1000:
+        raise HTTPException(400,'invalid_export')
+    try: owners=[UUID(x) for x in owners]
+    except (ValueError,TypeError,AttributeError): raise HTTPException(400,'invalid_export')
+    with authorized(request) as (conn,uid):
+        audit(conn,'export_'+body['format'],owners)
+    return {'ok':True}
 
 @app.get('/api/members')
 def members(request: Request, after: UUID | None=None):
@@ -180,7 +205,9 @@ def save_student(request: Request, owner: UUID, body: dict):
 @app.get('/api/changes/{owner}')
 def changes(request: Request, owner: UUID, before: int | None=None):
     with authorized(request) as (conn,uid):
-        return conn.execute('select * from public.career_changes where owner_id=%s and (%s::bigint is null or id<%s) order by id desc limit 50',(owner,before,before)).fetchall()
+        rows=conn.execute('select * from public.career_changes where owner_id=%s and (%s::bigint is null or id<%s) order by id desc limit 50',(owner,before,before)).fetchall()
+        if rows: audit(conn,'changes_read',[owner])
+        return rows
 
 @app.post('/api/save')
 def save(request: Request, body: dict):
@@ -216,7 +243,7 @@ def editing_authorized(request):
         member = conn.execute('select role from public.career_memberships where user_id=%s and active', (uid,)).fetchone()
         if not member or member['role'] != 'student': raise HTTPException(403, 'not_authorized')
         # API identity is the only source of owner_id. Serialize concurrent draft writes.
-        conn.execute('select id from auth.users where id=%s for update', (uid,))
+        conn.execute('select pg_advisory_xact_lock(hashtextextended(%s,1))', (str(uid),))
         yield conn, uid
 
 @app.get('/api/editing')

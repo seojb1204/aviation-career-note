@@ -19,7 +19,7 @@ export default function CurrentStudents({
   viewerKey = 'demo',
   onDemoSave,
 }: {
-  backend?: Pick<Backend, "listCurrentStudents" | "listChanges" | "saveStudent">;
+  backend?: Pick<Backend, "listCurrentStudents" | "listChanges" | "saveStudent" | "auditExport">;
   demo: CurrentStudent[];
   criteria: Criteria;
   viewerKey?: string;
@@ -135,6 +135,7 @@ export default function CurrentStudents({
           onClick={async () => {
             setExporting(true);
             try {
+              if (backend?.auditExport) await backend.auditExport((current ? [current] : filtered).map(s=>s.owner_id), 'excel');
               download(
                 await createStaffExcel(
                   (current ? [current] : filtered).map((s) => ({

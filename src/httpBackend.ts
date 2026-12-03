@@ -5,6 +5,7 @@ import {
   type Backend,
   type Workspace,
 } from "./backend";
+import { clearEditingCaches } from './editingDraft';
 export class LoginRequired extends Error {}
 async function api(path: string, body?: unknown) {
   const response = await fetch("/api/" + path, {
@@ -38,6 +39,16 @@ async function api(path: string, body?: unknown) {
 export function createHttpBackend(): Backend {
   const load = async (): Promise<Workspace> => {
     const data = await api("workspace");
+    let after = data.snapshotAfter;
+    const seen = new Set<string>();
+    while (after) {
+      if (seen.has(after)) throw Error('과거 자료 조회가 중단되었습니다. 다시 시도해 주세요.');
+      seen.add(after);
+      const page = await api('snapshots?after='+encodeURIComponent(after));
+      data.snapshots.push(...page.snapshots);
+      after = page.snapshotAfter;
+    }
+    data.snapshots.sort((a: any,b: any)=>b.submitted_at.localeCompare(a.submitted_at)||b.id.localeCompare(a.id));
     return {
       role: data.role,
       userId: data.userId,
@@ -63,6 +74,7 @@ export function createHttpBackend(): Backend {
     };
   };
   return {
+    auditExport: async (owners, format) => { await api('export-request', {owners, format}); },
     load,
     saveStudent: async (student, career) => {
       const result = await api('students/' + encodeURIComponent(student.owner_id), {career, revision:student.revision});
@@ -119,6 +131,7 @@ export function createHttpBackend(): Backend {
     },
     signOut: async () => {
       await api("logout", {});
+      clearEditingCaches();
       location.assign("/");
     },
   };

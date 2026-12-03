@@ -41,6 +41,7 @@ before(async () => {
     "db/current-students.sql",
     "db/change-log.sql",
     "db/staff-edit.sql",
+    "db/access-audit.sql",
   ])
     await db.exec(await readFile(path, "utf8"));
   await db.query(
@@ -79,6 +80,20 @@ before(async () => {
   }
 });
 after(() => db.close());
+
+test('조회 감사: 세션 사용자만 기록, 타 학과/타 학생/중지 계정 거부, 로그 직접 조작 불가', async()=>{
+ await asUser(teacher,'select public.career_record_access($1,$2)',['students_read',[student]]);
+ await asUser(admin,'select public.career_record_access($1,$2)',['export_excel',[student]]);
+ await asUser(student,'select public.career_record_access($1,$2)',['export_pdf',[student]]);
+ for(const [actor,owner] of [[student,id(11)],[outsider,student],[inactive,student],[teacher,id(70)]])
+  await assert.rejects(()=>asUser(actor,'select public.career_record_access($1,$2)',['export_excel',[owner]]),/not_authorized/);
+ await assert.rejects(()=>asUser(teacher,'select public.career_record_access($1,$2)',['forged',[student]]),/not_authorized/);
+ const rows=(await db.query<any>('select actor_id,kind,owner_ids from career_private.access_audit order by id')).rows;
+ assert.deepEqual(rows.map(r=>r.actor_id),[teacher,admin,student]);
+ assert.deepEqual(rows[0].owner_ids,[student]);
+ await assert.rejects(()=>asUser(admin,'select * from career_private.access_audit'),/permission denied/);
+ await assert.rejects(()=>asUser(student,'delete from career_private.access_audit'),/permission denied/);
+});
 
 test('교수자·관리자 학생 전체 편집: 본인 학과만, 충돌 차단, 감사 이력과 원본 제출 보존',async()=>{
  const owner=id(40), original=seed().career, edited=structuredClone(original);

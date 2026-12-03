@@ -31,6 +31,7 @@ export interface Workspace {
   state: AppState;
 }
 export interface Backend {
+  auditExport?: (owners: string[], format: 'excel' | 'word' | 'pdf') => Promise<void>;
   saveStudent?: (student: CurrentStudent, career: Career) => Promise<CurrentStudent>;
   loadEditing?: import("./editingDraft").DraftStore["loadEditing"];
   saveEditing?: import("./editingDraft").DraftStore["saveEditing"];

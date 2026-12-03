@@ -71,3 +71,19 @@ def test_failed_oauth_has_no_session(monkeypatch):
     assert response.status_code==303
     assert response.headers['location']=='/?login_error=google'
     assert module.COOKIE not in response.cookies
+
+def test_invalid_export_requests_rejected_before_database(monkeypatch):
+    def fail(request): raise AssertionError('Invalid request must not reach database')
+    monkeypatch.setattr(module,'authorized',fail)
+    for body in ({'format':'exe','owners':['fake']},{'format':'pdf','owners':[]},{'format':'pdf','owners':['not-a-uuid']},{'format':'pdf','owners':['20000000-0000-4000-8000-000000000001']*1001}):
+        assert client.post('/api/export-request',json=body,headers={'Origin':module.ORIGIN}).status_code==400
+
+def test_export_audit_failure_does_not_report_success(monkeypatch):
+    from fastapi import HTTPException
+    @contextmanager
+    def authorized(request):yield object(),'real-session-owner'
+    def audit(*args):raise HTTPException(403,'not_authorized')
+    monkeypatch.setattr(module,'authorized',authorized)
+    monkeypatch.setattr(module,'audit',audit)
+    response=client.post('/api/export-request',json={'format':'excel','owners':['20000000-0000-4000-8000-000000000001'],'actor':'forged'},headers={'Origin':module.ORIGIN})
+    assert response.status_code==403

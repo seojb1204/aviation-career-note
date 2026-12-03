@@ -11,10 +11,14 @@ import psycopg
 from psycopg import sql
 from backup import TABLES
 
-def verify(path):
+def verify(path, private_key=None):
     content = path.read_bytes()
     if hashlib.sha256(content).hexdigest() != path.with_suffix('.sha256').read_text().strip():
         raise ValueError('checksum')
+    if path.suffix == '.enc':
+        if private_key is None: raise ValueError('Offline recovery key is required')
+        from backup_crypto import decrypt
+        content=decrypt(content,Path(private_key).read_bytes())
     data = json.loads(content)
     if data.get('format') != 1 or set(data['tables']) != set(TABLES):
         raise ValueError('table set')
@@ -44,8 +48,8 @@ def verify(path):
 if __name__ == '__main__':
     import sys
     try:
-        target = Path(sys.argv[1]) if len(sys.argv) > 1 else max(Path('/var/backups/career-note').glob('*.json'), key=lambda p: p.stat().st_mtime)
-        verify(target)
+        target = Path(sys.argv[1])
+        verify(target,sys.argv[2] if len(sys.argv)>2 else None)
     except Exception as error:
         diag = getattr(error, 'diag', None)
         print(json.dumps({'status': 'restore_verification_failed', 'error_type': type(error).__name__, 'sqlstate': getattr(error, 'sqlstate', None), 'table': getattr(diag, 'table_name', None), 'column': getattr(diag, 'column_name', None)}))

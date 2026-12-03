@@ -1,0 +1,14 @@
+[Unit]
+Description=Career Note encrypted off-host backup
+After=career-note-backup.service network-online.target
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/career-note-s3.env
+ExecStart=/opt/career-note/venv/bin/python /opt/career-note/current/server/backup-s3.py
+User=root
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/backups/career-note
+ProtectHome=true
